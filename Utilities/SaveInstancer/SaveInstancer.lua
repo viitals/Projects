@@ -1,6 +1,8 @@
-if not game:IsLoaded() then 
-    repeat task.wait() until game:IsLoaded() 
-end 
+if not game:IsLoaded() then
+    repeat
+        task['wait']()
+    until game:IsLoaded()
+end
 
 local Env = getgenv()
 
@@ -22,11 +24,11 @@ Env['SaveInstancer'] = {
         ['Queue'] = {},
         ['Head'] = 1,
         ['Tail'] = 0,
-        ['Queued'] = setmetatable({}, { __mode = 'k' }),
-        ['Busy'] = setmetatable({}, { __mode = 'k' }),
-        ['Saved'] = setmetatable({}, { __mode = 'k' }),
-        ['Retry'] = setmetatable({}, { __mode = 'k' }),
-        ['Ids'] = setmetatable({}, { __mode = 'k' }),
+        ['Queued'] = setmetatable({}, { ['__mode'] = 'k' }),
+        ['Busy'] = setmetatable({}, { ['__mode'] = 'k' }),
+        ['Saved'] = setmetatable({}, { ['__mode'] = 'k' }),
+        ['Retry'] = setmetatable({}, { ['__mode'] = 'k' }),
+        ['Ids'] = setmetatable({}, { ['__mode'] = 'k' }),
         ['NextId'] = 0,
         ['Connection'] = nil,
     },
@@ -35,30 +37,30 @@ Env['SaveInstancer'] = {
 local Config = Env['SaveInstancer']
 local State = Config['State']
 
-Config['Workers'] = math.clamp(math.floor(tonumber(Config['Workers']) or 3), 1, 8)
-Config['PollInterval'] = math.clamp(tonumber(Config['PollInterval']) or 1, 0.25, 30)
-Config['RetryDelay'] = math.max(1, tonumber(Config['RetryDelay']) or 30)
+Config['Workers'] = math['clamp'](math['floor'](tonumber(Config['Workers']) or 3), 1, 8)
+Config['PollInterval'] = math['clamp'](tonumber(Config['PollInterval']) or 1, 0.25, 30)
+Config['RetryDelay'] = math['max'](1, tonumber(Config['RetryDelay']) or 30)
 
-local Reserved = { CON = true, PRN = true, AUX = true, NUL = true }
+local Reserved = { ['CON'] = true, ['PRN'] = true, ['AUX'] = true, ['NUL'] = true }
 for _, Prefix in { 'COM', 'LPT' } do
-    for Idx = 1, 9 do
-        Reserved[Prefix .. Idx] = true
+    for Index = 1, 9 do
+        Reserved[Prefix .. Index] = true
     end
 end
 
 -- // Names
-local function Safe(Value)
-    local Str = tostring(Value or ''):gsub('[%z\1-\31<>:"/\\|%?%*]', '_'):gsub('[%. ]+$', '')
-    if Str == '' then
-        Str = '_unnamed'
+local function SafeName(Value)
+    local Clean = tostring(Value or ''):gsub('[%z\1-\31<>:"/\\|%?%*]', '_'):gsub('[%. ]+$', '')
+    if Clean == '' then
+        Clean = '_unnamed'
     end
-    if Reserved[Str:upper()] then
-        Str = '_' .. Str
+    if Reserved[Clean:upper()] then
+        Clean = '_' .. Clean
     end
-    if #Str > 80 then
-        Str = Str:sub(1, 80)
+    if #Clean > 80 then
+        Clean = Clean:sub(1, 80)
     end
-    return Str
+    return Clean
 end
 
 local function InstancePath(Item)
@@ -77,21 +79,21 @@ local function InstancePath(Item)
             break
         end
         local Ok, Name = pcall(function()
-            return Current.Name
+            return Current['Name']
         end)
         local Piece = Ok and tostring(Name) or '?'
         Piece = Piece:gsub('[%c]', '?')
-        table.insert(Parts, 1, Piece)
-        Current = Current.Parent
+        table['insert'](Parts, 1, Piece)
+        Current = Current['Parent']
     end
     if Rooted then
-        return 'game.' .. table.concat(Parts, '.')
+        return 'game.' .. table['concat'](Parts, '.')
     end
-    return '[nil].' .. table.concat(Parts, '.')
+    return '[nil].' .. table['concat'](Parts, '.')
 end
 
 local function FullName(Item)
-    local Ok, Value = pcall(Item.GetFullName, Item)
+    local Ok, Value = pcall(Item['GetFullName'], Item)
     if Ok then
         return Value
     end
@@ -99,7 +101,7 @@ local function FullName(Item)
 end
 
 -- // Folders
-local function Ensure(Path)
+local function MakeFolders(Path)
     local Current = ''
     for Part in Path:gmatch('[^/]+') do
         Current = Current == '' and Part or Current .. '/' .. Part
@@ -109,24 +111,24 @@ local function Ensure(Path)
     end
 end
 
--- // Root — resolved after game loads; safe fallback keeps saves working
-local function ResolveName()
-    local Name = game.Name
+-- // Root
+local function GetGameName()
+    local Name = game['Name']
     pcall(function()
-        Name = game:GetService('MarketplaceService'):GetProductInfo(game.PlaceId).Name or Name
+        Name = game:GetService('MarketplaceService'):GetProductInfo(game['PlaceId'])['Name'] or Name
     end)
     return Name
 end
 
 local function GameFolder()
-    local Ok, Name = pcall(ResolveName)
+    local Ok, Name = pcall(GetGameName)
     if not Ok or type(Name) ~= 'string' or Name == '' or Name == 'Game' then
-        return tostring(game.PlaceId) .. '_Decompiled'
+        return tostring(game['PlaceId']) .. '_Decompiled'
     end
-    return Safe(Name) .. '_' .. tostring(game.PlaceId) .. '_Decompiled'
+    return SafeName(Name) .. '_' .. tostring(game['PlaceId']) .. '_Decompiled'
 end
 
-local Root = tostring(game.PlaceId) .. '_Decompiled'
+local Root = tostring(game['PlaceId']) .. '_Decompiled'
 local Scripts = Root .. '/Scripts'
 
 -- // Filters
@@ -142,9 +144,9 @@ local function IsCollectable(Item)
     end
     if Config['ClientScripts'] and Item:IsA('Script') then
         local Ok, Context = pcall(function()
-            return Item.RunContext
+            return Item['RunContext']
         end)
-        return Ok and Context == Enum.RunContext.Client
+        return Ok and Context == Enum['RunContext']['Client']
     end
     return false
 end
@@ -178,19 +180,19 @@ local function Identity(Item)
     if State['Ids'][Item] then
         return State['Ids'][Item]
     end
-    local Ok, Value = pcall(Item.GetDebugId, Item, 8)
+    local Ok, Value = pcall(Item['GetDebugId'], Item, 8)
     if not Ok or type(Value) ~= 'string' or Value == '' then
         State['NextId'] = State['NextId'] + 1
         Value = ('id%06d'):format(State['NextId'])
     end
-    State['Ids'][Item] = Safe(Value)
+    State['Ids'][Item] = SafeName(Value)
     return State['Ids'][Item]
 end
 
 -- // Output path
 local function Target(Item, Hash)
     local Parts = {}
-    local Parent = Item.Parent
+    local Parent = Item['Parent']
     local Rooted = false
 
     while Parent do
@@ -198,19 +200,19 @@ local function Target(Item, Hash)
             Rooted = true
             break
         end
-        table.insert(Parts, 1, Safe(Parent.Name))
-        Parent = Parent.Parent
+        table['insert'](Parts, 1, SafeName(Parent['Name']))
+        Parent = Parent['Parent']
     end
 
     if not Rooted then
-        table.insert(Parts, 1, '_nil')
+        table['insert'](Parts, 1, '_nil')
     end
     if #Parts == 0 then
         Parts[1] = '_root'
     end
 
-    local Dir = Scripts .. '/' .. table.concat(Parts, '/')
-    Ensure(Dir)
+    local Folder = Scripts .. '/' .. table['concat'](Parts, '/')
+    MakeFolders(Folder)
 
     local Kind = 'client'
     if Item:IsA('LocalScript') then
@@ -219,7 +221,7 @@ local function Target(Item, Hash)
         Kind = 'module'
     end
 
-    return ('%s/%s.%s.%s.%s.lua'):format(Dir, Safe(Item.Name), Kind, Hash, Identity(Item))
+    return ('%s/%s.%s.%s.%s.lua'):format(Folder, SafeName(Item['Name']), Kind, Hash, Identity(Item))
 end
 
 -- // Queue
@@ -233,7 +235,7 @@ local function Enqueue(Item)
     if State['Saved'][Item] or State['Queued'][Item] or State['Busy'][Item] then
         return
     end
-    if State['Retry'][Item] and os.clock() < State['Retry'][Item] then
+    if State['Retry'][Item] and os['clock']() < State['Retry'][Item] then
         return
     end
     if IsCore(Item) then
@@ -241,7 +243,7 @@ local function Enqueue(Item)
     end
 
     State['Tail'] = State['Tail'] + 1
-    State['Queue'][State['Tail']] = { Item = Item, Hash = Fingerprint(Item) }
+    State['Queue'][State['Tail']] = { ['Item'] = Item, ['Hash'] = Fingerprint(Item) }
     State['Queued'][Item] = true
 end
 
@@ -254,8 +256,8 @@ local function AddList(List)
     end
 end
 
-local function Scan(Fn)
-    local Ok, Value = pcall(Fn)
+local function Scan(Callback)
+    local Ok, Value = pcall(Callback)
     if Ok then
         AddList(Value)
     end
@@ -318,7 +320,7 @@ end
 
 -- // Save
 local function Save(Entry)
-    local Item = Entry.Item
+    local Item = Entry['Item']
     State['Busy'][Item] = true
     State['Queued'][Item] = nil
 
@@ -327,7 +329,7 @@ local function Save(Entry)
         return
     end
 
-    local Path = Target(Item, Entry.Hash)
+    local Path = Target(Item, Entry['Hash'])
     local Ok, Source = pcall(decompile, Item)
 
     if Ok and type(Source) == 'string' and Source ~= '' then
@@ -340,7 +342,7 @@ local function Save(Entry)
         end
     end
 
-    State['Retry'][Item] = os.clock() + Config['RetryDelay']
+    State['Retry'][Item] = os['clock']() + Config['RetryDelay']
     State['Busy'][Item] = nil
 end
 
@@ -348,165 +350,208 @@ local function Worker()
     while State['Running'] do
         local Entry = Pop()
         if not Entry then
-            task.wait(0.05)
+            task['wait'](0.05)
             continue
         end
 
         local Ok = pcall(Save, Entry)
         if not Ok then
-            State['Queued'][Entry.Item] = nil
-            State['Busy'][Entry.Item] = nil
-            State['Retry'][Entry.Item] = os.clock() + Config['RetryDelay']
+            State['Queued'][Entry['Item']] = nil
+            State['Busy'][Entry['Item']] = nil
+            State['Retry'][Entry['Item']] = os['clock']() + Config['RetryDelay']
         end
     end
 end
 
 -- // Summary formatting
-local function FmtNum(N)
-    if N ~= N then
+local function FormatNumber(Number)
+    if Number ~= Number then
         return 'nan'
     end
-    if N == math.huge then
+    if Number == math['huge'] then
         return 'inf'
     end
-    if N == -math.huge then
+    if Number == -math['huge'] then
         return '-inf'
     end
-    if N == math.floor(N) and math.abs(N) < 1e15 then
-        return tostring(math.floor(N))
+    if Number == math['floor'](Number) and math['abs'](Number) < 1e15 then
+        return tostring(math['floor'](Number))
     end
-    return string.format('%.4g', N)
+    return string['format']('%.4g', Number)
 end
 
-local function Fmt(Value)
-    local T = typeof(Value)
-    if T == 'Instance' then
+local function FormatValue(Value)
+    local Type = typeof(Value)
+    if Type == 'Instance' then
         return InstancePath(Value) or '[detached]'
     end
-    if T == 'string' then
-        local S = Value:gsub('[\r\n\t]', ' ')
-        if #S > 200 then
-            S = S:sub(1, 200) .. '...'
+    if Type == 'string' then
+        local Text = Value:gsub('[\r\n\t]', ' ')
+        if #Text > 200 then
+            Text = Text:sub(1, 200) .. '...'
         end
-        return S
+        return Text
     end
-    if T == 'number' then
-        return FmtNum(Value)
+    if Type == 'number' then
+        return FormatNumber(Value)
     end
-    if T == 'boolean' then
+    if Type == 'boolean' then
         return tostring(Value)
     end
-    if T == 'nil' then
+    if Type == 'nil' then
         return 'nil'
     end
-    if T == 'Vector3' then
-        return string.format('(%.3g, %.3g, %.3g)', Value.X, Value.Y, Value.Z)
+    if Type == 'Vector3' then
+        return string['format']('(%.3g, %.3g, %.3g)', Value['X'], Value['Y'], Value['Z'])
     end
-    if T == 'Vector2' then
-        return string.format('(%.3g, %.3g)', Value.X, Value.Y)
+    if Type == 'Vector2' then
+        return string['format']('(%.3g, %.3g)', Value['X'], Value['Y'])
     end
-    if T == 'CFrame' then
-        local P = Value.Position
-        return string.format('pos(%.3g, %.3g, %.3g)', P.X, P.Y, P.Z)
+    if Type == 'CFrame' then
+        local Position = Value['Position']
+        return string['format']('pos(%.3g, %.3g, %.3g)', Position['X'], Position['Y'], Position['Z'])
     end
-    if T == 'Color3' then
-        return string.format('rgb(%d, %d, %d)',
-            math.floor(Value.R * 255 + 0.5),
-            math.floor(Value.G * 255 + 0.5),
-            math.floor(Value.B * 255 + 0.5))
+    if Type == 'Color3' then
+        return string['format'](
+            'rgb(%d, %d, %d)',
+            math['floor'](Value['R'] * 255 + 0.5),
+            math['floor'](Value['G'] * 255 + 0.5),
+            math['floor'](Value['B'] * 255 + 0.5)
+        )
     end
-    if T == 'UDim' then
-        return string.format('%.3g, %d', Value.Scale, Value.Offset)
+    if Type == 'UDim' then
+        return string['format']('%.3g, %d', Value['Scale'], Value['Offset'])
     end
-    if T == 'UDim2' then
-        return string.format('{%.3g, %d}, {%.3g, %d}',
-            Value.X.Scale, Value.X.Offset, Value.Y.Scale, Value.Y.Offset)
+    if Type == 'UDim2' then
+        return string['format'](
+            '{%.3g, %d}, {%.3g, %d}',
+            Value['X']['Scale'],
+            Value['X']['Offset'],
+            Value['Y']['Scale'],
+            Value['Y']['Offset']
+        )
     end
-    if T == 'BrickColor' then
-        return Value.Name
+    if Type == 'BrickColor' then
+        return Value['Name']
     end
-    if T == 'EnumItem' then
+    if Type == 'EnumItem' then
         return tostring(Value)
     end
-    if T == 'NumberRange' then
-        return string.format('%.3g..%.3g', Value.Min, Value.Max)
+    if Type == 'NumberRange' then
+        return string['format']('%.3g..%.3g', Value['Min'], Value['Max'])
     end
-    if T == 'Rect' then
-        return string.format('(%.3g,%.3g)-(%.3g,%.3g)',
-            Value.Min.X, Value.Min.Y, Value.Max.X, Value.Max.Y)
+    if Type == 'Rect' then
+        return string['format'](
+            '(%.3g,%.3g)-(%.3g,%.3g)',
+            Value['Min']['X'],
+            Value['Min']['Y'],
+            Value['Max']['X'],
+            Value['Max']['Y']
+        )
     end
     return tostring(Value)
 end
 
 -- // Class property map
-local ClassProps = {
-    Model = { 'PrimaryPart' },
-    BasePart = { 'Size', 'Anchored', 'CanCollide', 'Massless', 'Material', 'Transparency' },
-    Humanoid = { 'WalkSpeed', 'JumpPower', 'JumpHeight', 'MaxHealth', 'Health', 'HipHeight', 'MaxSlopeAngle', 'RigType', 'DisplayName', 'AutoRotate' },
-    Tool = { 'RequiresHandle', 'CanBeDropped', 'ManualActivationOnly', 'ToolTip', 'Enabled' },
-    Animation = { 'AnimationId' },
-    Sound = { 'SoundId', 'Volume', 'Looped', 'PlaybackSpeed' },
-    Attachment = { 'Position', 'Orientation', 'Visible' },
-    Motor6D = { 'Part0', 'Part1' },
-    Weld = { 'Part0', 'Part1' },
-    WeldConstraint = { 'Part0', 'Part1' },
-    ClickDetector = { 'MaxActivationDistance', 'CursorIcon' },
-    ProximityPrompt = { 'ActionText', 'ObjectText', 'HoldDuration', 'MaxActivationDistance', 'RequiresLineOfSight', 'KeyboardKeyCode' },
-    ParticleEmitter = { 'Rate', 'Enabled', 'Lifetime', 'Speed', 'Texture' },
-    Beam = { 'Attachment0', 'Attachment1', 'Width0', 'Width1', 'Enabled' },
-    Trail = { 'Attachment0', 'Attachment1', 'Lifetime', 'Enabled' },
-    Fire = { 'Size', 'Heat', 'Enabled' },
-    Constraint = { 'Attachment0', 'Attachment1', 'Enabled' },
-    HumanoidDescription = { 'HeadColor', 'Face', 'Shirt', 'Pants', 'GraphicTShirt' },
-    Team = { 'TeamColor', 'AutoAssignable' },
-    Player = { 'UserId', 'DisplayName', 'TeamColor', 'AccountAge' },
-    Accessory = { 'AccessoryType' },
-    Decal = { 'Texture', 'Face' },
-    Texture = { 'Texture', 'Face', 'StudsPerTileU', 'StudsPerTileV' },
-    SurfaceAppearance = { 'ColorMap', 'NormalMap', 'RoughnessMap', 'MetalnessMap' },
-    SpecialMesh = { 'MeshId', 'TextureId', 'MeshType', 'Scale' },
-    MeshPart = { 'MeshId', 'TextureID' },
-    IntValue = { 'Value' },
-    NumberValue = { 'Value' },
-    StringValue = { 'Value' },
-    BoolValue = { 'Value' },
-    ObjectValue = { 'Value' },
-    CFrameValue = { 'Value' },
-    Vector3Value = { 'Value' },
-    Color3Value = { 'Value' },
-    BrickColorValue = { 'Value' },
-    RayValue = { 'Value' },
+local ClassProperties = {
+    ['Model'] = { 'PrimaryPart' },
+    ['BasePart'] = { 'Size', 'Anchored', 'CanCollide', 'Massless', 'Material', 'Transparency' },
+    ['Humanoid'] = {
+        'WalkSpeed',
+        'JumpPower',
+        'JumpHeight',
+        'MaxHealth',
+        'Health',
+        'HipHeight',
+        'MaxSlopeAngle',
+        'RigType',
+        'DisplayName',
+        'AutoRotate',
+    },
+    ['Tool'] = { 'RequiresHandle', 'CanBeDropped', 'ManualActivationOnly', 'ToolTip', 'Enabled' },
+    ['Animation'] = { 'AnimationId' },
+    ['Sound'] = { 'SoundId', 'Volume', 'Looped', 'PlaybackSpeed' },
+    ['Attachment'] = { 'Position', 'Orientation', 'Visible' },
+    ['Motor6D'] = { 'Part0', 'Part1' },
+    ['Weld'] = { 'Part0', 'Part1' },
+    ['WeldConstraint'] = { 'Part0', 'Part1' },
+    ['ClickDetector'] = { 'MaxActivationDistance', 'CursorIcon' },
+    ['ProximityPrompt'] = {
+        'ActionText',
+        'ObjectText',
+        'HoldDuration',
+        'MaxActivationDistance',
+        'RequiresLineOfSight',
+        'KeyboardKeyCode',
+    },
+    ['ParticleEmitter'] = { 'Rate', 'Enabled', 'Lifetime', 'Speed', 'Texture' },
+    ['Beam'] = { 'Attachment0', 'Attachment1', 'Width0', 'Width1', 'Enabled' },
+    ['Trail'] = { 'Attachment0', 'Attachment1', 'Lifetime', 'Enabled' },
+    ['Fire'] = { 'Size', 'Heat', 'Enabled' },
+    ['Constraint'] = { 'Attachment0', 'Attachment1', 'Enabled' },
+    ['HumanoidDescription'] = { 'HeadColor', 'Face', 'Shirt', 'Pants', 'GraphicTShirt' },
+    ['Team'] = { 'TeamColor', 'AutoAssignable' },
+    ['Player'] = { 'UserId', 'DisplayName', 'TeamColor', 'AccountAge' },
+    ['Accessory'] = { 'AccessoryType' },
+    ['Decal'] = { 'Texture', 'Face' },
+    ['Texture'] = { 'Texture', 'Face', 'StudsPerTileU', 'StudsPerTileV' },
+    ['SurfaceAppearance'] = { 'ColorMap', 'NormalMap', 'RoughnessMap', 'MetalnessMap' },
+    ['SpecialMesh'] = { 'MeshId', 'TextureId', 'MeshType', 'Scale' },
+    ['MeshPart'] = { 'MeshId', 'TextureID' },
+    ['IntValue'] = { 'Value' },
+    ['NumberValue'] = { 'Value' },
+    ['StringValue'] = { 'Value' },
+    ['BoolValue'] = { 'Value' },
+    ['ObjectValue'] = { 'Value' },
+    ['CFrameValue'] = { 'Value' },
+    ['Vector3Value'] = { 'Value' },
+    ['Color3Value'] = { 'Value' },
+    ['BrickColorValue'] = { 'Value' },
+    ['RayValue'] = { 'Value' },
 }
 
 local Include = {
-    'Humanoid', 'HumanoidDescription',
+    'Humanoid',
+    'HumanoidDescription',
     'Tool',
-    'Animation', 'Sound',
-    'Attachment', 'Motor6D', 'Weld', 'WeldConstraint',
-    'ProximityPrompt', 'ClickDetector',
-    'RemoteEvent', 'RemoteFunction', 'UnreliableRemoteEvent',
-    'BindableEvent', 'BindableFunction',
-    'ParticleEmitter', 'Beam', 'Trail', 'Fire',
+    'Animation',
+    'Sound',
+    'Attachment',
+    'Motor6D',
+    'Weld',
+    'WeldConstraint',
+    'ProximityPrompt',
+    'ClickDetector',
+    'RemoteEvent',
+    'RemoteFunction',
+    'UnreliableRemoteEvent',
+    'BindableEvent',
+    'BindableFunction',
+    'ParticleEmitter',
+    'Beam',
+    'Trail',
+    'Fire',
     'Constraint',
     'ValueBase',
     'Team',
     'Player',
     'Accessory',
-    'SurfaceAppearance', 'SpecialMesh',
+    'SurfaceAppearance',
+    'SpecialMesh',
 }
 
 local function InCharacter(Item)
-    local Parent = Item.Parent
+    local Parent = Item['Parent']
     while Parent and Parent ~= game do
-        local Ok, Hum = pcall(Parent.FindFirstChildOfClass, Parent, 'Humanoid')
-        if Ok and Hum then
+        local Ok, Humanoid = pcall(Parent['FindFirstChildOfClass'], Parent, 'Humanoid')
+        if Ok and Humanoid then
             return true
         end
-        local IsToolOk, IsTool = pcall(Parent.IsA, Parent, 'Tool')
+        local IsToolOk, IsTool = pcall(Parent['IsA'], Parent, 'Tool')
         if IsToolOk and IsTool then
             return true
         end
-        Parent = Parent.Parent
+        Parent = Parent['Parent']
     end
     return false
 end
@@ -516,27 +561,27 @@ local function ShouldSummarize(Item)
         return false
     end
 
-    local AttrOk, Attrs = pcall(Item.GetAttributes, Item)
-    if AttrOk and type(Attrs) == 'table' and next(Attrs) then
+    local AttributesOk, Attributes = pcall(Item['GetAttributes'], Item)
+    if AttributesOk and type(Attributes) == 'table' and next(Attributes) then
         return true
     end
 
     for _, ClassName in Include do
-        local Ok, IsClass = pcall(Item.IsA, Item, ClassName)
+        local Ok, IsClass = pcall(Item['IsA'], Item, ClassName)
         if Ok and IsClass then
             return true
         end
     end
 
-    local PartOk, IsPart = pcall(Item.IsA, Item, 'BasePart')
+    local PartOk, IsPart = pcall(Item['IsA'], Item, 'BasePart')
     if PartOk and IsPart and InCharacter(Item) then
         return true
     end
 
-    local ModelOk, IsModel = pcall(Item.IsA, Item, 'Model')
+    local ModelOk, IsModel = pcall(Item['IsA'], Item, 'Model')
     if ModelOk and IsModel then
-        local HumOk, Hum = pcall(Item.FindFirstChildOfClass, Item, 'Humanoid')
-        if HumOk and Hum then
+        local HumanoidOk, Humanoid = pcall(Item['FindFirstChildOfClass'], Item, 'Humanoid')
+        if HumanoidOk and Humanoid then
             return true
         end
     end
@@ -544,37 +589,37 @@ local function ShouldSummarize(Item)
     return false
 end
 
-local function GatherProps(Item)
-    local Props = {}
-    for ClassName, PropList in ClassProps do
-        local Ok, IsClass = pcall(Item.IsA, Item, ClassName)
+local function GetProperties(Item)
+    local Properties = {}
+    for ClassName, PropList in ClassProperties do
+        local Ok, IsClass = pcall(Item['IsA'], Item, ClassName)
         if Ok and IsClass then
             for _, PropName in PropList do
-                if Props[PropName] == nil then
+                if Properties[PropName] == nil then
                     local ReadOk, Value = pcall(function()
                         return Item[PropName]
                     end)
                     if ReadOk and Value ~= nil then
-                        Props[PropName] = Value
+                        Properties[PropName] = Value
                     end
                 end
             end
         end
     end
-    return Props
+    return Properties
 end
 
 local function BuildEntry(Item)
     local Ok, Result = pcall(function()
         local Path = InstancePath(Item) or '[detached]'
-        local Class = Item.ClassName
+        local Class = Item['ClassName']
 
-        local Props = GatherProps(Item)
-        local Attrs = {}
-        local AttrOk, GameAttrs = pcall(Item.GetAttributes, Item)
-        if AttrOk and type(GameAttrs) == 'table' then
-            for K, V in GameAttrs do
-                Attrs[K] = V
+        local Properties = GetProperties(Item)
+        local Attributes = {}
+        local AttributesOk, GameAttributes = pcall(Item['GetAttributes'], Item)
+        if AttributesOk and type(GameAttributes) == 'table' then
+            for Key, Value in GameAttributes do
+                Attributes[Key] = Value
             end
         end
 
@@ -582,15 +627,15 @@ local function BuildEntry(Item)
         Lines[#Lines + 1] = '-- ' .. Path
         Lines[#Lines + 1] = '--   ClassName: ' .. Class
 
-        for K, V in Props do
-            Lines[#Lines + 1] = '--   ' .. K .. ': ' .. Fmt(V)
+        for Key, Value in Properties do
+            Lines[#Lines + 1] = '--   ' .. Key .. ': ' .. FormatValue(Value)
         end
 
-        for K, V in Attrs do
-            Lines[#Lines + 1] = '--   @' .. tostring(K):gsub('[%c]', '?') .. ': ' .. Fmt(V)
+        for Key, Value in Attributes do
+            Lines[#Lines + 1] = '--   @' .. tostring(Key):gsub('[%c]', '?') .. ': ' .. FormatValue(Value)
         end
 
-        return table.concat(Lines, '\n')
+        return table['concat'](Lines, '\n')
     end)
 
     if Ok then
@@ -603,8 +648,8 @@ local function Summarize()
     local Items = {}
     local Seen = {}
 
-    local function Try(Fn)
-        local Ok, List = pcall(Fn)
+    local function Try(Callback)
+        local Ok, List = pcall(Callback)
         if not Ok or type(List) ~= 'table' then
             return
         end
@@ -628,10 +673,10 @@ local function Summarize()
 
     local Lines = {
         '-- SaveInstancer Summary',
-        '-- Game: ' .. tostring(game.Name),
-        '-- PlaceId: ' .. tostring(game.PlaceId),
-        '-- PlaceVersion: ' .. tostring(game.PlaceVersion),
-        '-- Generated: ' .. os.date('%Y-%m-%d %H:%M:%S'),
+        '-- Game: ' .. tostring(game['Name']),
+        '-- PlaceId: ' .. tostring(game['PlaceId']),
+        '-- PlaceVersion: ' .. tostring(game['PlaceVersion']),
+        '-- Generated: ' .. os['date']('%Y-%m-%d %H:%M:%S'),
         '-- Instances: ' .. tostring(#Items),
         '--',
     }
@@ -644,7 +689,7 @@ local function Summarize()
         end
     end
 
-    pcall(writefile, Root .. '/Summary.lua', table.concat(Lines, '\n') .. '\n')
+    pcall(writefile, Root .. '/Summary.lua', table['concat'](Lines, '\n') .. '\n')
 end
 
 Config['Summarize'] = Summarize
@@ -667,13 +712,13 @@ end
 
 Config['Unload'] = Unload
 
--- // Startup — DescendantAdded fires early so queue fills before folder is ready
-State['Connection'] = game.DescendantAdded:Connect(Enqueue)
+-- // Startup
+State['Connection'] = game['DescendantAdded']:Connect(Enqueue)
 
-task.spawn(function()
+task['spawn'](function()
     while State['Running'] and not game:IsLoaded() do
         Rescan()
-        task.wait(0.1)
+        task['wait'](0.1)
     end
 
     if not State['Running'] then
@@ -682,17 +727,17 @@ task.spawn(function()
 
     Root = GameFolder()
     Scripts = Root .. '/Scripts'
-    Ensure(Scripts)
+    MakeFolders(Scripts)
 
     for _ = 1, Config['Workers'] do
-        task.spawn(Worker)
+        task['spawn'](Worker)
     end
 
     Snapshot()
     Summarize()
 
     while State['Running'] do
-        task.wait(Config['PollInterval'])
+        task['wait'](Config['PollInterval'])
         Rescan()
     end
 end)
