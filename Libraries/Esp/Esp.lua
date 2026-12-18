@@ -1,2301 +1,2519 @@
-local GetGenv, CloneRef, GetHui = getgenv, cloneref, gethui
-local IsFile, IsFolder, MakeFolder = isfile, isfolder, makefolder
-local ReadFile, WriteFile, GetCustomAsset = readfile, writefile, getcustomasset
-
-local Cache = {}
-local Services = GetGenv().Services
-
 -- // Samet's cloneref service cacher | https://github.com/sametexe001
+local Cache = {}
+local Services = getgenv()['Services']
+
 if not Services then
-	Services = setmetatable({}, {
-		__index = function(_, Name)
-			if not Cache[Name] then
-				Cache[Name] = CloneRef(game:GetService(Name))
-			end
-			return Cache[Name]
-		end,
-	})
-	GetGenv().Services = Services
+    Services = setmetatable({}, {
+        ['__index'] = function(_, Name)
+            if not Cache[Name] then
+                Cache[Name] = cloneref(game:GetService(Name))
+            end
+            return Cache[Name]
+        end,
+    })
+    getgenv()['Services'] = Services
 end
 
-local Run = Services['RunService']
-local Http = Services['HttpService']
-local CoreGui = Services['CoreGui']
+-- // Services
 local Players = Services['Players']
+local CoreGui = Services['CoreGui']
 local Workspace = Services['Workspace']
-local Input = Services['UserInputService']
+local RunService = Services['RunService']
+local HttpService = Services['HttpService']
+local UserInputService = Services['UserInputService']
 
-local Hui = CoreGui
-if GetHui then
-	local Ok, Result = pcall(GetHui)
-	if Ok and Result then
-		Hui = CloneRef(Result)
-	end
+-- // Variables
+local GuiParent = CoreGui
+if gethui then
+    local Ok, Result = pcall(gethui)
+    if Ok and Result then
+        GuiParent = cloneref(Result)
+    end
 end
 
-local Local = Players.LocalPlayer
-local Cam = Workspace.CurrentCamera
+local LocalPlayer = Players['LocalPlayer']
+local Camera = Workspace['CurrentCamera']
 
-local Rgb = Color3.fromRGB
-local Pos = UDim2.new
-local Off = UDim2.fromOffset
-local Vec = Vector2.new
-local Vec3 = Vector3.new
+local Rgb = Color3['fromRGB']
+local Dim2 = UDim2['new']
+local FromOffset = UDim2['fromOffset']
+local Vec2 = Vector2['new']
+local Vec3 = Vector3['new']
 local BarTime = 0.2
 
-local Clock = os.clock
-local Floor = math.floor
-local Ceil = math.ceil
-local Max = math.max
-local Min = math.min
-local Abs = math.abs
-local Clamp = math.clamp
-local Tan = math.tan
-local Rad = math.rad
-local Huge = math.huge
+local Clock = os['clock']
+local Floor = math['floor']
+local Ceil = math['ceil']
+local Max = math['max']
+local Min = math['min']
+local Abs = math['abs']
+local Clamp = math['clamp']
+local Tan = math['tan']
+local Rad = math['rad']
+local Huge = math['huge']
 
 local White = Rgb(255, 255, 255)
 local Black = Rgb(0, 0, 0)
-local Miter = Enum.LineJoinMode.Miter
-local BorderMode = Enum.ApplyStrokeMode.Border
-local InnerStroke = Enum.BorderStrokePosition.Inner
+local Miter = Enum['LineJoinMode']['Miter']
+local BorderMode = Enum['ApplyStrokeMode']['Border']
+local InnerStroke = Enum['BorderStrokePosition']['Inner']
 
-local HS = Enum.HumanoidStateType
-local Ragdolled = { [HS.Ragdoll] = true, [HS.Physics] = true, [HS.GettingUp] = true, [HS.FallingDown] = true }
+local StateType = Enum['HumanoidStateType']
+local Ragdolled = {
+    [StateType['Ragdoll']] = true,
+    [StateType['Physics']] = true,
+    [StateType['GettingUp']] = true,
+    [StateType['FallingDown']] = true,
+}
 
+-- // Library
 local ESP = {
-	Objects = {},
-	Conns = {},
-	F = {},
-	Saved = {},
-	Font = Font.new('rbxasset://fonts/families/fs Tahoma Bold 8px.json'),
+    ['Objects'] = {},
+    ['Connections'] = {},
+    ['Values'] = {},
+    ['Saved'] = {},
+    ['Font'] = Font['new']('rbxasset://fonts/families/fs Tahoma Bold 8px.json'),
 
-	Flags = {
-		['Enabled'] = false, ['TeamCheck'] = false, ['MaxDistance'] = 0,
-		['Names'] = false, ['NameType'] = 'Both', ['NameColor'] = White,
-		['Boxes'] = false, ['BoxType'] = '2D', ['BoxDynamic'] = false, ['BoxColor'] = White, ['BoxOutlineColor'] = Black,
-		['Fill'] = false, ['FillColor'] = White, ['FillType'] = 'Full', ['FillHalf'] = 'Top', ['FillStatic'] = false,
-		['FillRotation'] = false, ['FillTransparency'] = 0.5, ['FillSpin'] = false, ['FillSpinSpeed'] = 60,
-		['Head'] = false, ['HeadColor'] = White, ['HeadFill'] = false, ['HeadFillColor'] = Rgb(255, 0, 75), ['HeadFillType'] = 'Full',
-		['HeadFillStatic'] = false, ['HeadFillTransparency'] = 0.5, ['HeadSpin'] = false, ['HeadSpinSpeed'] = 60,
-		['HeadOutline'] = true, ['HeadOutlineColor'] = Black,
-		['Healthbar'] = false, ['HealthText'] = false, ['HealthTextDynamic'] = false, ['HealthTextColor'] = Rgb(0, 255, 80),
-		['HealthHigh'] = Rgb(0, 255, 80), ['HealthMid'] = Rgb(255, 230, 0), ['HealthLow'] = Rgb(255, 40, 40),
-		['Armorbar'] = false, ['ArmorText'] = false, ['ArmorColor'] = Rgb(0, 85, 255),
-		['Distance'] = false, ['DistanceColor'] = White,
-		['Weapon'] = false, ['WeaponColor'] = White,
-		['EspFlags'] = false, ['FlagColor'] = White,
-		['Skeletons'] = false, ['SkeletonColor'] = White, ['SkeletonOutline'] = true, ['SkeletonOutlineColor'] = Black,
-		['Highlights'] = false, ['HighlightFill'] = White, ['HighlightFillTransparency'] = 0.5, ['HighlightOutline'] = true,
-		['HighlightOutlineColor'] = White, ['HighlightOutlineTransparency'] = 0, ['HighlightDepth'] = 'AlwaysOnTop',
-		['Tracers'] = false, ['TracerColor'] = White, ['TracerOrigin'] = 'Bottom', ['TracerThickness'] = 1,
-		['TracerOutline'] = true, ['TracerOutlineColor'] = Black,
-		['Look'] = false, ['LookColor'] = White, ['LookOutline'] = true, ['LookOutlineColor'] = Black,
-		['LookLength'] = 3, ['LookThickness'] = 1,
-	},
+    ['Flags'] = {
+        ['Enabled'] = false,
+        ['TeamCheck'] = false,
+        ['MaxDistance'] = 0,
+        ['Names'] = false,
+        ['NameType'] = 'Both',
+        ['NameColor'] = White,
+        ['Boxes'] = false,
+        ['BoxType'] = '2D',
+        ['BoxDynamic'] = false,
+        ['BoxColor'] = White,
+        ['BoxOutlineColor'] = Black,
+        ['Fill'] = false,
+        ['FillColor'] = White,
+        ['FillType'] = 'Full',
+        ['FillHalf'] = 'Top',
+        ['FillStatic'] = false,
+        ['FillRotation'] = false,
+        ['FillTransparency'] = 0.5,
+        ['FillSpin'] = false,
+        ['FillSpinSpeed'] = 60,
+        ['Head'] = false,
+        ['HeadColor'] = White,
+        ['HeadFill'] = false,
+        ['HeadFillColor'] = Rgb(255, 0, 75),
+        ['HeadFillType'] = 'Full',
+        ['HeadFillStatic'] = false,
+        ['HeadFillTransparency'] = 0.5,
+        ['HeadSpin'] = false,
+        ['HeadSpinSpeed'] = 60,
+        ['HeadOutline'] = true,
+        ['HeadOutlineColor'] = Black,
+        ['Healthbar'] = false,
+        ['HealthText'] = false,
+        ['HealthTextDynamic'] = false,
+        ['HealthTextColor'] = Rgb(0, 255, 80),
+        ['HealthHigh'] = Rgb(0, 255, 80),
+        ['HealthMid'] = Rgb(255, 230, 0),
+        ['HealthLow'] = Rgb(255, 40, 40),
+        ['Armorbar'] = false,
+        ['ArmorText'] = false,
+        ['ArmorColor'] = Rgb(0, 85, 255),
+        ['Distance'] = false,
+        ['DistanceColor'] = White,
+        ['Weapon'] = false,
+        ['WeaponColor'] = White,
+        ['EspFlags'] = false,
+        ['FlagColor'] = White,
+        ['Skeletons'] = false,
+        ['SkeletonColor'] = White,
+        ['SkeletonOutline'] = true,
+        ['SkeletonOutlineColor'] = Black,
+        ['Highlights'] = false,
+        ['HighlightFill'] = White,
+        ['HighlightFillTransparency'] = 0.5,
+        ['HighlightOutline'] = true,
+        ['HighlightOutlineColor'] = White,
+        ['HighlightOutlineTransparency'] = 0,
+        ['HighlightDepth'] = 'AlwaysOnTop',
+        ['Tracers'] = false,
+        ['TracerColor'] = White,
+        ['TracerOrigin'] = 'Bottom',
+        ['TracerThickness'] = 1,
+        ['TracerOutline'] = true,
+        ['TracerOutlineColor'] = Black,
+        ['Look'] = false,
+        ['LookColor'] = White,
+        ['LookOutline'] = true,
+        ['LookOutlineColor'] = Black,
+        ['LookLength'] = 3,
+        ['LookThickness'] = 1,
+    },
 }
 
 -- // Lookups
 local FillTrans = {
-	Full = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.445355, 0.725),
-		NumberSequenceKeypoint.new(1, 1),
-	}),
-	Half = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.5, 1),
-		NumberSequenceKeypoint.new(1, 1),
-	}),
+    ['Full'] = NumberSequence['new']({
+        NumberSequenceKeypoint['new'](0, 0),
+        NumberSequenceKeypoint['new'](0.445355, 0.725),
+        NumberSequenceKeypoint['new'](1, 1),
+    }),
+    ['Half'] = NumberSequence['new']({
+        NumberSequenceKeypoint['new'](0, 0),
+        NumberSequenceKeypoint['new'](0.5, 1),
+        NumberSequenceKeypoint['new'](1, 1),
+    }),
 }
 
-local FillRot = { Top = 90, Bottom = -90 }
+local FillRot = { ['Top'] = 90, ['Bottom'] = -90 }
 local FlagOrder = { 'Ragdoll', 'Falling', 'Jumping', 'Climbing', 'Swimming', 'Seated', 'Flying', 'Running' }
 local FlagHold = 0.1
 local DepthMode = {
-	AlwaysOnTop = Enum.HighlightDepthMode.AlwaysOnTop,
-	Occluded = Enum.HighlightDepthMode.Occluded,
+    ['AlwaysOnTop'] = Enum['HighlightDepthMode']['AlwaysOnTop'],
+    ['Occluded'] = Enum['HighlightDepthMode']['Occluded'],
 }
 
 local BodyPart = {}
-for _, Name in {
-	'Head', 'Torso', 'UpperTorso', 'LowerTorso', 'LeftArm', 'RightArm', 'Left Arm', 'Right Arm',
-	'LeftLeg', 'RightLeg', 'Left Leg', 'Right Leg', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm',
-	'LeftHand', 'RightHand', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftFoot', 'RightFoot',
-} do
-	BodyPart[Name] = true
+for _, Name in
+    {
+        'Head',
+        'Torso',
+        'UpperTorso',
+        'LowerTorso',
+        'LeftArm',
+        'RightArm',
+        'Left Arm',
+        'Right Arm',
+        'LeftLeg',
+        'RightLeg',
+        'Left Leg',
+        'Right Leg',
+        'LeftUpperArm',
+        'RightUpperArm',
+        'LeftLowerArm',
+        'RightLowerArm',
+        'LeftHand',
+        'RightHand',
+        'LeftUpperLeg',
+        'RightUpperLeg',
+        'LeftLowerLeg',
+        'RightLowerLeg',
+        'LeftFoot',
+        'RightFoot',
+    }
+do
+    BodyPart[Name] = true
 end
 
 local BoxVerts = {
-	Vec3(-1, -1, -1), Vec3(-1, 1, -1), Vec3(-1, 1, 1), Vec3(-1, -1, 1),
-	Vec3(1, -1, -1), Vec3(1, 1, -1), Vec3(1, 1, 1), Vec3(1, -1, 1),
+    Vec3(-1, -1, -1),
+    Vec3(-1, 1, -1),
+    Vec3(-1, 1, 1),
+    Vec3(-1, -1, 1),
+    Vec3(1, -1, -1),
+    Vec3(1, 1, -1),
+    Vec3(1, 1, 1),
+    Vec3(1, -1, 1),
 }
 
 -- // Finobe's skeleton system | https://github.com/i77lhm
--- // R15 nodes are the rig's own motors ({ Part, MotorName }), so bones meet at the real neck, shoulders, elbows, wrists, hips, knees and ankles
 local Motors = {}
-for _, Pair in {
-	{ 'Head', 'Neck' }, { 'UpperTorso', 'Waist' },
-	{ 'LeftUpperArm', 'LeftShoulder' }, { 'LeftLowerArm', 'LeftElbow' }, { 'LeftHand', 'LeftWrist' },
-	{ 'RightUpperArm', 'RightShoulder' }, { 'RightLowerArm', 'RightElbow' }, { 'RightHand', 'RightWrist' },
-	{ 'LeftUpperLeg', 'LeftHip' }, { 'LeftLowerLeg', 'LeftKnee' }, { 'LeftFoot', 'LeftAnkle' },
-	{ 'RightUpperLeg', 'RightHip' }, { 'RightLowerLeg', 'RightKnee' }, { 'RightFoot', 'RightAnkle' },
-} do
-	Motors[Pair[2]] = Pair
+for _, Pair in
+    {
+        { 'Head', 'Neck' },
+        { 'UpperTorso', 'Waist' },
+        { 'LeftUpperArm', 'LeftShoulder' },
+        { 'LeftLowerArm', 'LeftElbow' },
+        { 'LeftHand', 'LeftWrist' },
+        { 'RightUpperArm', 'RightShoulder' },
+        { 'RightLowerArm', 'RightElbow' },
+        { 'RightHand', 'RightWrist' },
+        { 'LeftUpperLeg', 'LeftHip' },
+        { 'LeftLowerLeg', 'LeftKnee' },
+        { 'LeftFoot', 'LeftAnkle' },
+        { 'RightUpperLeg', 'RightHip' },
+        { 'RightLowerLeg', 'RightKnee' },
+        { 'RightFoot', 'RightAnkle' },
+    }
+do
+    Motors[Pair[2]] = Pair
 end
 
 local Bones = {
-	R15 = {
-		{ 'Head', Motors['Neck'] },
-		{ Motors['Neck'], Motors['Waist'] },
-		{ Motors['Neck'], Motors['LeftShoulder'] },
-		{ Motors['LeftShoulder'], Motors['LeftElbow'] },
-		{ Motors['LeftElbow'], Motors['LeftWrist'] },
-		{ Motors['Neck'], Motors['RightShoulder'] },
-		{ Motors['RightShoulder'], Motors['RightElbow'] },
-		{ Motors['RightElbow'], Motors['RightWrist'] },
-		{ Motors['Waist'], Motors['LeftHip'] },
-		{ Motors['LeftHip'], Motors['LeftKnee'] },
-		{ Motors['LeftKnee'], Motors['LeftAnkle'] },
-		{ Motors['Waist'], Motors['RightHip'] },
-		{ Motors['RightHip'], Motors['RightKnee'] },
-		{ Motors['RightKnee'], Motors['RightAnkle'] },
-	},
+    ['R15'] = {
+        { 'Head', Motors['Neck'] },
+        { Motors['Neck'], Motors['Waist'] },
+        { Motors['Neck'], Motors['LeftShoulder'] },
+        { Motors['LeftShoulder'], Motors['LeftElbow'] },
+        { Motors['LeftElbow'], Motors['LeftWrist'] },
+        { Motors['Neck'], Motors['RightShoulder'] },
+        { Motors['RightShoulder'], Motors['RightElbow'] },
+        { Motors['RightElbow'], Motors['RightWrist'] },
+        { Motors['Waist'], Motors['LeftHip'] },
+        { Motors['LeftHip'], Motors['LeftKnee'] },
+        { Motors['LeftKnee'], Motors['LeftAnkle'] },
+        { Motors['Waist'], Motors['RightHip'] },
+        { Motors['RightHip'], Motors['RightKnee'] },
+        { Motors['RightKnee'], Motors['RightAnkle'] },
+    },
 }
 
 local Joints = {
-	Neck = { 'Torso', Vec3(0, 1, 0) },
-	Pelvis = { 'Torso', Vec3(0, -1, 0) },
-	RightArm = { 'Right Arm', Vec3(0, 1, 0) },
-	LeftArm = { 'Left Arm', Vec3(0, 1, 0) },
-	RightLeg = { 'Torso', Vec3(0.5, -1, 0) },
-	LeftLeg = { 'Torso', Vec3(-0.5, -1, 0) },
-	RightHand = { 'Right Arm', Vec3(0, -1, 0) },
-	LeftHand = { 'Left Arm', Vec3(0, -1, 0) },
-	RightFoot = { 'Right Leg', Vec3(0, -1, 0) },
-	LeftFoot = { 'Left Leg', Vec3(0, -1, 0) },
+    ['Neck'] = { 'Torso', Vec3(0, 1, 0) },
+    ['Pelvis'] = { 'Torso', Vec3(0, -1, 0) },
+    ['RightArm'] = { 'Right Arm', Vec3(0, 1, 0) },
+    ['LeftArm'] = { 'Left Arm', Vec3(0, 1, 0) },
+    ['RightLeg'] = { 'Torso', Vec3(0.5, -1, 0) },
+    ['LeftLeg'] = { 'Torso', Vec3(-0.5, -1, 0) },
+    ['RightHand'] = { 'Right Arm', Vec3(0, -1, 0) },
+    ['LeftHand'] = { 'Left Arm', Vec3(0, -1, 0) },
+    ['RightFoot'] = { 'Right Leg', Vec3(0, -1, 0) },
+    ['LeftFoot'] = { 'Left Leg', Vec3(0, -1, 0) },
 }
 
-Bones.R6 = {
-	{ 'Head', Joints['Neck'] },
-	{ Joints['Neck'], Joints['Pelvis'] },
-	{ Joints['Neck'], Joints['RightArm'] },
-	{ Joints['RightArm'], Joints['RightHand'] },
-	{ Joints['Neck'], Joints['LeftArm'] },
-	{ Joints['LeftArm'], Joints['LeftHand'] },
-	{ Joints['Pelvis'], Joints['RightLeg'] },
-	{ Joints['RightLeg'], Joints['RightFoot'] },
-	{ Joints['Pelvis'], Joints['LeftLeg'] },
-	{ Joints['LeftLeg'], Joints['LeftFoot'] },
+Bones['R6'] = {
+    { 'Head', Joints['Neck'] },
+    { Joints['Neck'], Joints['Pelvis'] },
+    { Joints['Neck'], Joints['RightArm'] },
+    { Joints['RightArm'], Joints['RightHand'] },
+    { Joints['Neck'], Joints['LeftArm'] },
+    { Joints['LeftArm'], Joints['LeftHand'] },
+    { Joints['Pelvis'], Joints['RightLeg'] },
+    { Joints['RightLeg'], Joints['RightFoot'] },
+    { Joints['Pelvis'], Joints['LeftLeg'] },
+    { Joints['LeftLeg'], Joints['LeftFoot'] },
 }
 
 local BoneMax = Max(#Bones['R15'], #Bones['R6'])
 
 local function JointName(Node)
-	if type(Node) == 'string' then
-		return Node
-	end
-	return Node[1]
+    if type(Node) == 'string' then
+        return Node
+    end
+    return Node[1]
 end
 
 local function JointPos(Part, Node)
-	if type(Node) == 'string' then
-		return Part.Position
-	end
-	return Part.CFrame * Node[2]
+    if type(Node) == 'string' then
+        return Part['Position']
+    end
+    return Part['CFrame'] * Node[2]
 end
 
 -- // Box fitting
 local function RestPose(Root, Parts)
-	local Rest, Links = { [Root] = CFrame.identity }, {}
-	for I = 1, #Parts + 1 do
-		for _, Joint in (Parts[I] or Root):GetChildren() do
-			if Joint:IsA('JointInstance') and Joint.Part0 and Joint.Part1 then
-				Links[#Links + 1] = Joint
-			end
-		end
-	end
+    local Rest, Links = { [Root] = CFrame['identity'] }, {}
+    for I = 1, #Parts + 1 do
+        for _, Joint in (Parts[I] or Root):GetChildren() do
+            if Joint:IsA('JointInstance') and Joint['Part0'] and Joint['Part1'] then
+                Links[#Links + 1] = Joint
+            end
+        end
+    end
 
-	local Linked = true
-	while Linked do
-		Linked = false
-		for _, Joint in Links do
-			local A, B = Joint.Part0, Joint.Part1
-			if Rest[A] and not Rest[B] then
-				Rest[B] = Rest[A] * Joint.C0 * Joint.C1:Inverse()
-				Linked = true
-			elseif Rest[B] and not Rest[A] then
-				Rest[A] = Rest[B] * Joint.C1 * Joint.C0:Inverse()
-				Linked = true
-			end
-		end
-	end
+    local Linked = true
+    while Linked do
+        Linked = false
+        for _, Joint in Links do
+            local PartA, PartB = Joint['Part0'], Joint['Part1']
+            if Rest[PartA] and not Rest[PartB] then
+                Rest[PartB] = Rest[PartA] * Joint['C0'] * Joint['C1']:Inverse()
+                Linked = true
+            elseif Rest[PartB] and not Rest[PartA] then
+                Rest[PartA] = Rest[PartB] * Joint['C1'] * Joint['C0']:Inverse()
+                Linked = true
+            end
+        end
+    end
 
-	local Inv = Root.CFrame:Inverse()
-	for _, Part in Parts do
-		Rest[Part] = Rest[Part] or Inv * Part.CFrame
-	end
-	return Rest
+    local Inverse = Root['CFrame']:Inverse()
+    for _, Part in Parts do
+        Rest[Part] = Rest[Part] or Inverse * Part['CFrame']
+    end
+    return Rest
 end
 
-local function Extent(Rel, Size)
-	local Px, Py, Pz, R00, R01, R02, R10, R11, R12, R20, R21, R22 = Rel:GetComponents()
-	local Hx, Hy, Hz = Size.X * 0.5, Size.Y * 0.5, Size.Z * 0.5
+local function Extent(Relative, Size)
+    local Px, Py, Pz, R00, R01, R02, R10, R11, R12, R20, R21, R22 = Relative:GetComponents()
+    local Hx, Hy, Hz = Size['X'] * 0.5, Size['Y'] * 0.5, Size['Z'] * 0.5
 
-	return Px, Py, Pz,
-		Abs(R00) * Hx + Abs(R01) * Hy + Abs(R02) * Hz,
-		Abs(R10) * Hx + Abs(R11) * Hy + Abs(R12) * Hz,
-		Abs(R20) * Hx + Abs(R21) * Hy + Abs(R22) * Hz
+    return Px,
+        Py,
+        Pz,
+        Abs(R00) * Hx + Abs(R01) * Hy + Abs(R02) * Hz,
+        Abs(R10) * Hx + Abs(R11) * Hy + Abs(R12) * Hz,
+        Abs(R20) * Hx + Abs(R21) * Hy + Abs(R22) * Hz
 end
 
-local function Fit(Parts, Rest, Inv)
-	local X0, Y0, Z0, X1, Y1, Z1 = Huge, Huge, Huge, -Huge, -Huge, -Huge
+local function Fit(Parts, Rest, Inverse)
+    local X0, Y0, Z0, X1, Y1, Z1 = Huge, Huge, Huge, -Huge, -Huge, -Huge
 
-	for I = 1, #Parts do
-		local Part = Parts[I]
-		local Px, Py, Pz, Ex, Ey, Ez = Extent(Rest and Rest[Part] or Inv * Part.CFrame, Part.Size)
+    for I = 1, #Parts do
+        local Part = Parts[I]
+        local Px, Py, Pz, Ex, Ey, Ez = Extent(Rest and Rest[Part] or Inverse * Part['CFrame'], Part['Size'])
 
-		X0, X1 = Min(X0, Px - Ex), Max(X1, Px + Ex)
-		Y0, Y1 = Min(Y0, Py - Ey), Max(Y1, Py + Ey)
-		Z0, Z1 = Min(Z0, Pz - Ez), Max(Z1, Pz + Ez)
-	end
+        X0, X1 = Min(X0, Px - Ex), Max(X1, Px + Ex)
+        Y0, Y1 = Min(Y0, Py - Ey), Max(Y1, Py + Ey)
+        Z0, Z1 = Min(Z0, Pz - Ez), Max(Z1, Pz + Ez)
+    end
 
-	return Vec3(X0, Y0, Z0), Vec3(X1, Y1, Z1)
+    return Vec3(X0, Y0, Z0), Vec3(X1, Y1, Z1)
 end
 
 local function Shape(Parts, Rest)
-	local Lo, Hi = Fit(Parts, Rest)
-	local Top, Bot = Hi.Y, Lo.Y
-	local Band = (Top - Bot) * 0.15
-	local Wide, TopRing, BotRing = 0, 0, 0
+    local Lower, Upper = Fit(Parts, Rest)
+    local Top, Bottom = Upper['Y'], Lower['Y']
+    local Band = (Top - Bottom) * 0.15
+    local Wide, TopRing, BottomRing = 0, 0, 0
 
-	for _, Part in Parts do
-		local Px, Py, Pz, Ex, Ey, Ez = Extent(Rest[Part], Part.Size)
-		local Radius = math.sqrt((Abs(Px) + Ex) ^ 2 + (Abs(Pz) + Ez) ^ 2)
-		Wide = Max(Wide, Radius)
-		if Py + Ey > Top - Band then
-			TopRing = Max(TopRing, Radius)
-		end
-		if Py - Ey < Bot + Band then
-			BotRing = Max(BotRing, Radius)
-		end
-	end
+    for _, Part in Parts do
+        local Px, Py, Pz, Ex, Ey, Ez = Extent(Rest[Part], Part['Size'])
+        local Radius = math['sqrt']((Abs(Px) + Ex) ^ 2 + (Abs(Pz) + Ez) ^ 2)
+        Wide = Max(Wide, Radius)
+        if Py + Ey > Top - Band then
+            TopRing = Max(TopRing, Radius)
+        end
+        if Py - Ey < Bottom + Band then
+            BottomRing = Max(BottomRing, Radius)
+        end
+    end
 
-	return {
-		Vec3(-Wide, Top, -TopRing), Vec3(Wide, Top, -TopRing), Vec3(-Wide, Top, TopRing), Vec3(Wide, Top, TopRing),
-		Vec3(-Wide, Bot, -BotRing), Vec3(Wide, Bot, -BotRing), Vec3(-Wide, Bot, BotRing), Vec3(Wide, Bot, BotRing),
-	}
+    return {
+        Vec3(-Wide, Top, -TopRing),
+        Vec3(Wide, Top, -TopRing),
+        Vec3(-Wide, Top, TopRing),
+        Vec3(Wide, Top, TopRing),
+        Vec3(-Wide, Bottom, -BottomRing),
+        Vec3(Wide, Bottom, -BottomRing),
+        Vec3(-Wide, Bottom, BottomRing),
+        Vec3(Wide, Bottom, BottomRing),
+    }
 end
 
 -- // Font
 local function SnapAdvances(Data)
-	local function ReadU16(At)
-		local High, Low = string.byte(Data, At + 1, At + 2)
-		return High * 256 + Low
-	end
+    local function ReadU16(At)
+        local High, Low = string['byte'](Data, At + 1, At + 2)
+        return High * 256 + Low
+    end
 
-	if #Data < 12 or string.sub(Data, 1, 4) ~= '\0\1\0\0' then
-		return Data
-	end
+    if #Data < 12 or string['sub'](Data, 1, 4) ~= '\0\1\0\0' then
+        return Data
+    end
 
-	local Tables = {}
-	for Index = 0, ReadU16(4) - 1 do
-		local Entry = 12 + Index * 16
-		Tables[string.sub(Data, Entry + 1, Entry + 4)] = ReadU16(Entry + 8) * 65536 + ReadU16(Entry + 10)
-	end
+    local Tables = {}
+    for Index = 0, ReadU16(4) - 1 do
+        local Entry = 12 + Index * 16
+        Tables[string['sub'](Data, Entry + 1, Entry + 4)] = ReadU16(Entry + 8) * 65536 + ReadU16(Entry + 10)
+    end
 
-	local Hhea, Hmtx = Tables['hhea'], Tables['hmtx']
-	if not Hhea or not Hmtx then
-		return Data
-	end
+    local Hhea, Hmtx = Tables['hhea'], Tables['hmtx']
+    if not Hhea or not Hmtx then
+        return Data
+    end
 
-	local Pieces, Copied = {}, 0
-	for Glyph = 0, ReadU16(Hhea + 34) - 1 do
-		local At = Hmtx + Glyph * 4
-		local Advance = ReadU16(At)
-		local Snapped = Floor(Advance / 64 + 0.5) * 64
+    local Pieces, Copied = {}, 0
+    for Glyph = 0, ReadU16(Hhea + 34) - 1 do
+        local At = Hmtx + Glyph * 4
+        local Advance = ReadU16(At)
+        local Snapped = Floor(Advance / 64 + 0.5) * 64
 
-		if Snapped ~= Advance then
-			table.insert(Pieces, string.sub(Data, Copied + 1, At))
-			table.insert(Pieces, string.char(Floor(Snapped / 256), Snapped % 256))
-			Copied = At + 2
-		end
-	end
-	table.insert(Pieces, string.sub(Data, Copied + 1))
+        if Snapped ~= Advance then
+            table['insert'](Pieces, string['sub'](Data, Copied + 1, At))
+            table['insert'](Pieces, string['char'](Floor(Snapped / 256), Snapped % 256))
+            Copied = At + 2
+        end
+    end
+    table['insert'](Pieces, string['sub'](Data, Copied + 1))
 
-	return table.concat(Pieces)
+    return table['concat'](Pieces)
 end
 
 local function LoadFont()
-	local Shared = GetGenv().CustomFontUrl
-	if Shared then
-		return Font.new(Shared)
-	end
+    local Shared = getgenv()['CustomFontUrl']
+    if Shared then
+        return Font['new'](Shared)
+    end
 
-	local Folder = 'Prefire/Fonts'
-	local SourcePath = Folder .. '/fs Tahoma Bold 8px.ttf'
-	local TtfPath = Folder .. '/fs Tahoma Bold 8px Snapped.ttf'
-	local JsonPath = Folder .. '/fs Tahoma Bold 8px Snapped.json'
+    local Folder = 'Prefire/Fonts'
+    local SourcePath = Folder .. '/fs Tahoma Bold 8px.ttf'
+    local TtfPath = Folder .. '/fs Tahoma Bold 8px Snapped.ttf'
+    local JsonPath = Folder .. '/fs Tahoma Bold 8px Snapped.json'
 
-	for _, Path in { 'Prefire', Folder } do
-		if not IsFolder(Path) then
-			MakeFolder(Path)
-		end
-	end
+    for _, Path in { 'Prefire', Folder } do
+        if not isfolder(Path) then
+            makefolder(Path)
+        end
+    end
 
-	if not IsFile(TtfPath) then
-		local Source = IsFile(SourcePath) and ReadFile(SourcePath)
-			or game:HttpGet('https://raw.githubusercontent.com/viitals/Fonts/main/fs%20Tahoma%208px%20Regular.ttf')
-		WriteFile(SourcePath, Source)
-		WriteFile(TtfPath, SnapAdvances(Source))
-	end
+    if not isfile(TtfPath) then
+        local Source = isfile(SourcePath) and readfile(SourcePath)
+            or game:HttpGet('https://raw.githubusercontent.com/viitals/Fonts/main/fs%20Tahoma%208px%20Regular.ttf')
+        writefile(SourcePath, Source)
+        writefile(TtfPath, SnapAdvances(Source))
+    end
 
-	WriteFile(JsonPath, Http:JSONEncode({
-		name = 'fs Tahoma Bold 8px',
-		faces = {
-			{ name = 'Regular', weight = 400, style = 'normal', assetId = GetCustomAsset(TtfPath) },
-		},
-	}))
+    writefile(
+        JsonPath,
+        HttpService:JSONEncode({
+            ['name'] = 'fs Tahoma Bold 8px',
+            ['faces'] = {
+                { ['name'] = 'Regular', ['weight'] = 400, ['style'] = 'normal', ['assetId'] = getcustomasset(TtfPath) },
+            },
+        })
+    )
 
-	local Url = GetCustomAsset(JsonPath)
-	GetGenv().CustomFontUrl = Url
-	return Font.new(Url)
+    local Url = getcustomasset(JsonPath)
+    getgenv()['CustomFontUrl'] = Url
+    return Font['new'](Url)
 end
 
-local Ok, Tahoma = pcall(LoadFont)
+local Ok, TahomaFont = pcall(LoadFont)
 if Ok then
-	ESP['Font'] = Tahoma
+    ESP['Font'] = TahomaFont
 end
 
 -- // Helpers
 local function SampleGrad(Colors, Stops, T)
-	T = Clamp(T, 0, 1)
-	local Last = #Colors
-	if Last == 0 then
-		return White
-	end
-	if Last == 1 then
-		return Colors[1]
-	end
+    T = Clamp(T, 0, 1)
+    local Last = #Colors
+    if Last == 0 then
+        return White
+    end
+    if Last == 1 then
+        return Colors[1]
+    end
 
-	for I = 1, Last - 1 do
-		local T0 = Stops and Stops[I] or ((I - 1) / (Last - 1))
-		local T1 = Stops and Stops[I + 1] or (I / (Last - 1))
+    for I = 1, Last - 1 do
+        local T0 = Stops and Stops[I] or ((I - 1) / (Last - 1))
+        local T1 = Stops and Stops[I + 1] or (I / (Last - 1))
 
-		if T >= T0 and T <= T1 then
-			local A = T1 > T0 and (T - T0) / (T1 - T0) or 0
-			return Colors[I]:Lerp(Colors[I + 1], A)
-		end
-	end
+        if T >= T0 and T <= T1 then
+            local Blend = T1 > T0 and (T - T0) / (T1 - T0) or 0
+            return Colors[I]:Lerp(Colors[I + 1], Blend)
+        end
+    end
 
-	return Colors[Last]
+    return Colors[Last]
 end
 
-local function Inst(Class, Props, Defaults)
-	local Obj = Instance.new(Class)
-	if Defaults then
-		for Key, Val in Defaults do
-			if Props[Key] == nil then
-				Obj[Key] = Val
-			end
-		end
-	end
-	for Key, Val in Props do
-		Obj[Key] = Val
-	end
-	Obj.Name = '\0'
-	return Obj
+local function Create(Class, Props, Defaults)
+    local Object = Instance['new'](Class)
+    if Defaults then
+        for Key, Value in Defaults do
+            if Props[Key] == nil then
+                Object[Key] = Value
+            end
+        end
+    end
+    for Key, Value in Props do
+        Object[Key] = Value
+    end
+    Object['Name'] = '\0'
+    return Object
 end
 
-local function CloneTree(Src)
-	local Dst = Src:Clone()
-	local Lookup = { [Src] = Dst }
-	local From, To = Src:GetDescendants(), Dst:GetDescendants()
+local function CloneTree(Original)
+    local Copy = Original:Clone()
+    local Lookup = { [Original] = Copy }
+    local From, To = Original:GetDescendants(), Copy:GetDescendants()
 
-	for I, Obj in From do
-		Lookup[Obj] = To[I]
-	end
+    for I, Object in From do
+        Lookup[Object] = To[I]
+    end
 
-	return Dst, Lookup
+    return Copy, Lookup
 end
 
-local function Set(Obj, Key, Val)
-	if Obj[Key] ~= Val then
-		Obj[Key] = Val
-	end
+local function Set(Object, Key, Value)
+    if Object[Key] ~= Value then
+        Object[Key] = Value
+    end
 end
 
-local function Update(Store, Key, Obj, Prop, Val)
-	if Store[Key] ~= Val then
-		Store[Key] = Val
-		Obj[Prop] = Val
-	end
+local function Update(Store, Key, Object, Prop, Value)
+    if Store[Key] ~= Value then
+        Store[Key] = Value
+        Object[Prop] = Value
+    end
 end
 
 local function FitCentered(Label, Width, Store)
-	local Odd = (Width - Floor(Label.TextBounds.X + 0.5)) % 2 == 1
-	if Store[Label] ~= Odd then
-		Store[Label] = Odd
-		local Size = Label.Size
-		Label.Size = Pos(Size.X.Scale, Odd and -1 or 0, Size.Y.Scale, Size.Y.Offset)
-	end
+    local Odd = (Width - Floor(Label['TextBounds']['X'] + 0.5)) % 2 == 1
+    if Store[Label] ~= Odd then
+        Store[Label] = Odd
+        local Size = Label['Size']
+        Label['Size'] = Dim2(Size['X']['Scale'], Odd and -1 or 0, Size['Y']['Scale'], Size['Y']['Offset'])
+    end
 end
 
 local function FitAnchored(Label, Store)
-	local Odd = Floor(Label.TextBounds.X + 0.5) % 2 == 1
-	if Store[Label] ~= Odd then
-		Store[Label] = Odd
-		Label.AnchorPoint = Vec(Odd and 0 or 0.5, 0.5)
-		Label.Size = Pos(0, Odd and 1 or 0, 0, 12)
-	end
+    local Odd = Floor(Label['TextBounds']['X'] + 0.5) % 2 == 1
+    if Store[Label] ~= Odd then
+        Store[Label] = Odd
+        Label['AnchorPoint'] = Vec2(Odd and 0 or 0.5, 0.5)
+        Label['Size'] = Dim2(0, Odd and 1 or 0, 0, 12)
+    end
 end
 
-local function Unwrap(Val)
-	if type(Val) == 'table' then
-		if Val['Get'] then
-			Val = Val:Get()
-		end
-		if type(Val) == 'table' then
-			Val = Val['Color'] or Val[1]
-		end
-	end
-	return Val
+local function Unwrap(Value)
+    if type(Value) == 'table' then
+        if Value['Get'] then
+            Value = Value:Get()
+        end
+        if type(Value) == 'table' then
+            Value = Value['Color'] or Value[1]
+        end
+    end
+    return Value
 end
 
-local function Paint(Frame, Grad, On, Cfg, State)
-	if not On then
-		Update(State, 'Trans', Frame, 'BackgroundTransparency', 1)
-		Update(State, 'GradOn', Grad, 'Enabled', false)
-		return
-	end
+local function Paint(Frame, Gradient, On, Config, State)
+    if not On then
+        Update(State, 'Trans', Frame, 'BackgroundTransparency', 1)
+        Update(State, 'GradOn', Gradient, 'Enabled', false)
+        return
+    end
 
-	local Col = Cfg['Col']
-	Update(State, 'Col', Frame, 'BackgroundColor3', Col)
-	Update(State, 'Trans', Frame, 'BackgroundTransparency', Cfg['Trans'])
-	Update(State, 'GradOn', Grad, 'Enabled', not Cfg['Static'])
+    local Color = Config['Col']
+    Update(State, 'Col', Frame, 'BackgroundColor3', Color)
+    Update(State, 'Trans', Frame, 'BackgroundTransparency', Config['Trans'])
+    Update(State, 'GradOn', Gradient, 'Enabled', not Config['Static'])
 
-	if Cfg['Static'] then
-		return
-	end
+    if Config['Static'] then
+        return
+    end
 
-	if State['Last'] ~= Col then
-		State['Last'] = Col
-		Grad.Color = ColorSequence.new(Col)
-	end
+    if State['Last'] ~= Color then
+        State['Last'] = Color
+        Gradient['Color'] = ColorSequence['new'](Color)
+    end
 
-	Update(State, 'Seq', Grad, 'Transparency', Cfg['Type'] == 'Half' and FillTrans['Half'] or FillTrans['Full'])
-	Update(State, 'Rot', Grad, 'Rotation', Cfg['Rot'])
+    Update(
+        State,
+        'Sequence',
+        Gradient,
+        'Transparency',
+        Config['Type'] == 'Half' and FillTrans['Half'] or FillTrans['Full']
+    )
+    Update(State, 'Rot', Gradient, 'Rotation', Config['Rot'])
 end
 
 local function Stroke(Parent, Border)
-	return Inst('UIStroke', {
-		Parent = Parent,
-		ApplyStrokeMode = Border and BorderMode or nil,
-		Color = Black,
-		Thickness = 1,
-		LineJoinMode = Miter,
-	})
+    return Create('UIStroke', {
+        ['Parent'] = Parent,
+        ['ApplyStrokeMode'] = Border and BorderMode or nil,
+        ['Color'] = Black,
+        ['Thickness'] = 1,
+        ['LineJoinMode'] = Miter,
+    })
 end
 
 local function BoxStrokes(Frame, InlineColor, OutlineColor)
-	local Inline = Inst('UIStroke', {
-		Parent = Frame,
-		ApplyStrokeMode = BorderMode,
-		BorderOffset = UDim.new(0, -1),
-		BorderStrokePosition = InnerStroke,
-		Color = InlineColor,
-		LineJoinMode = Miter,
-		Thickness = 1,
-	})
+    local Inline = Create('UIStroke', {
+        ['Parent'] = Frame,
+        ['ApplyStrokeMode'] = BorderMode,
+        ['BorderOffset'] = UDim['new'](0, -1),
+        ['BorderStrokePosition'] = InnerStroke,
+        ['Color'] = InlineColor,
+        ['LineJoinMode'] = Miter,
+        ['Thickness'] = 1,
+    })
 
-	local Outline = Inst('UIStroke', {
-		Parent = Frame,
-		ApplyStrokeMode = BorderMode,
-		BorderStrokePosition = InnerStroke,
-		Color = OutlineColor,
-		LineJoinMode = Miter,
-		Thickness = 3,
-		ZIndex = 0,
-	})
+    local Outline = Create('UIStroke', {
+        ['Parent'] = Frame,
+        ['ApplyStrokeMode'] = BorderMode,
+        ['BorderStrokePosition'] = InnerStroke,
+        ['Color'] = OutlineColor,
+        ['LineJoinMode'] = Miter,
+        ['Thickness'] = 3,
+        ['ZIndex'] = 0,
+    })
 
-	return Inline, Outline
+    return Inline, Outline
 end
 
 -- // Drawing lines
 local function GuiLine(Parent, Z)
-	local Frame = Inst('Frame', {
-		Parent = Parent,
-		BorderSizePixel = 0,
-		Visible = false,
-		ZIndex = 10 + Z,
-	})
-	local Ends = { From = Vec(0, 0), To = Vec(0, 0), Thickness = 1 }
+    local Frame = Create('Frame', {
+        ['Parent'] = Parent,
+        ['BorderSizePixel'] = 0,
+        ['Visible'] = false,
+        ['ZIndex'] = 10 + Z,
+    })
+    local Points = { ['From'] = Vec2(0, 0), ['To'] = Vec2(0, 0), ['Thickness'] = 1 }
 
-	return setmetatable({}, {
-		__index = {
-			Remove = function()
-				Frame:Destroy()
-			end,
-		},
-		__newindex = function(_, Key, Val)
-			if Key == 'Color' then
-				Frame.BackgroundColor3 = Val
-			elseif Key == 'Visible' then
-				Frame.Visible = Val
-			elseif Ends[Key] ~= nil then
-				Ends[Key] = Val
+    return setmetatable({}, {
+        ['__index'] = {
+            ['Remove'] = function()
+                Frame:Destroy()
+            end,
+        },
+        ['__newindex'] = function(_, Key, Value)
+            if Key == 'Color' then
+                Frame['BackgroundColor3'] = Value
+            elseif Key == 'Visible' then
+                Frame['Visible'] = Value
+            elseif Points[Key] ~= nil then
+                Points[Key] = Value
 
-				local A, B, Thick = Ends['From'], Ends['To'], Ends['Thickness']
-				local X1, Y1, X2, Y2 = Floor(A.X), Floor(A.Y), Floor(B.X), Floor(B.Y)
-				local DX, DY = X2 - X1, Y2 - Y1
+                local StartPoint, EndPoint, Thickness = Points['From'], Points['To'], Points['Thickness']
+                local X1, Y1, X2, Y2 =
+                    Floor(StartPoint['X']), Floor(StartPoint['Y']), Floor(EndPoint['X']), Floor(EndPoint['Y'])
+                local DX, DY = X2 - X1, Y2 - Y1
 
-				if Abs(DX) <= 1 or Abs(DY) <= 1 then
-					local Half = Floor(Thick / 2)
-					local Steep = Abs(DY) >= Abs(DX)
-					Frame.AnchorPoint = Vec(0, 0)
-					Frame.Rotation = 0
-					Frame.Position = Steep and Off(X1 - Half, Min(Y1, Y2) - Half) or Off(Min(X1, X2) - Half, Y1 - Half)
-					Frame.Size = Steep and Off(Thick, Abs(DY) + 1 + Half * 2) or Off(Abs(DX) + 1 + Half * 2, Thick)
-					return
-				end
+                if Abs(DX) <= 1 or Abs(DY) <= 1 then
+                    local Half = Floor(Thickness / 2)
+                    local Steep = Abs(DY) >= Abs(DX)
+                    Frame['AnchorPoint'] = Vec2(0, 0)
+                    Frame['Rotation'] = 0
+                    Frame['Position'] = Steep and FromOffset(X1 - Half, Min(Y1, Y2) - Half)
+                        or FromOffset(Min(X1, X2) - Half, Y1 - Half)
+                    Frame['Size'] = Steep and FromOffset(Thickness, Abs(DY) + 1 + Half * 2)
+                        or FromOffset(Abs(DX) + 1 + Half * 2, Thickness)
+                    return
+                end
 
-				local Length = Floor(math.sqrt(DX * DX + DY * DY) + 0.5) + Thick
-				local CX, CY = (X1 + X2) * 0.5 + 0.5, (Y1 + Y2) * 0.5 + 0.5
-				local PX, PY = Floor(CX), Floor(CY)
+                local Length = Floor(math['sqrt'](DX * DX + DY * DY) + 0.5) + Thickness
+                local CX, CY = (X1 + X2) * 0.5 + 0.5, (Y1 + Y2) * 0.5 + 0.5
+                local PX, PY = Floor(CX), Floor(CY)
 
-				Frame.Position = Off(PX, PY)
-				Frame.Size = Off(Length, Thick)
-				Frame.AnchorPoint = Vec(0.5 - (CX - PX) / Length, 0.5 - (CY - PY) / Thick)
-				Frame.Rotation = math.deg(math.atan2(DY, DX))
-			end
-		end,
-	})
+                Frame['Position'] = FromOffset(PX, PY)
+                Frame['Size'] = FromOffset(Length, Thickness)
+                Frame['AnchorPoint'] = Vec2(0.5 - (CX - PX) / Length, 0.5 - (CY - PY) / Thickness)
+                Frame['Rotation'] = math['deg'](math['atan2'](DY, DX))
+            end
+        end,
+    })
 end
 
-local function Line(Thick, Z, Parent)
-	local Obj = Parent and GuiLine(Parent, Z) or Drawing.new('Line')
-	Obj.Thickness = Thick
-	Obj.Transparency = 0
-	Obj.ZIndex = Z
-	Obj.Visible = false
+local function Line(Thickness, Z, Parent)
+    local Object = Parent and GuiLine(Parent, Z) or Drawing['new']('Line')
+    Object['Thickness'] = Thickness
+    Object['Transparency'] = 0
+    Object['ZIndex'] = Z
+    Object['Visible'] = false
 
-	return { Obj = Obj, Vis = false, Thick = Thick, X1 = -1, Y1 = -1, X2 = -1, Y2 = -1 }
+    return {
+        ['Drawing'] = Object,
+        ['IsVisible'] = false,
+        ['Thick'] = Thickness,
+        ['X1'] = -1,
+        ['Y1'] = -1,
+        ['X2'] = -1,
+        ['Y2'] = -1,
+    }
 end
 
 local function HideLine(Item)
-	if Item and Item['Vis'] then
-		Item['Vis'] = false
-		Item['Obj'].Visible = false
-	end
+    if Item and Item['IsVisible'] then
+        Item['IsVisible'] = false
+        Item['Drawing']['Visible'] = false
+    end
 end
 
-local function StrokeLine(Item, X1, Y1, X2, Y2, Col, Thick)
-	local Obj = Item['Obj']
+local function StrokeLine(Item, X1, Y1, X2, Y2, Color, Thickness)
+    local Object = Item['Drawing']
 
-	if Item['X1'] ~= X1 or Item['Y1'] ~= Y1 then
-		Item['X1'] = X1
-		Item['Y1'] = Y1
-		Obj.From = Vec(X1, Y1)
-	end
+    if Item['X1'] ~= X1 or Item['Y1'] ~= Y1 then
+        Item['X1'] = X1
+        Item['Y1'] = Y1
+        Object['From'] = Vec2(X1, Y1)
+    end
 
-	if Item['X2'] ~= X2 or Item['Y2'] ~= Y2 then
-		Item['X2'] = X2
-		Item['Y2'] = Y2
-		Obj.To = Vec(X2, Y2)
-	end
+    if Item['X2'] ~= X2 or Item['Y2'] ~= Y2 then
+        Item['X2'] = X2
+        Item['Y2'] = Y2
+        Object['To'] = Vec2(X2, Y2)
+    end
 
-	Update(Item, 'Col', Obj, 'Color', Col)
-	Update(Item, 'Thick', Obj, 'Thickness', Thick)
-	Update(Item, 'Vis', Obj, 'Visible', true)
+    Update(Item, 'Col', Object, 'Color', Color)
+    Update(Item, 'Thick', Object, 'Thickness', Thickness)
+    Update(Item, 'IsVisible', Object, 'Visible', true)
 end
 
 local function NewPair(Parent)
-	return { Back = Line(3, 1, Parent), Front = Line(1, 2, Parent) }
+    return { ['Back'] = Line(3, 1, Parent), ['Front'] = Line(1, 2, Parent) }
 end
 
 local function HidePair(Pair)
-	if Pair then
-		HideLine(Pair['Front'])
-		HideLine(Pair['Back'])
-	end
+    if Pair then
+        HideLine(Pair['Front'])
+        HideLine(Pair['Back'])
+    end
 end
 
 local function KillPair(Pair)
-	Pair['Front']['Obj']:Remove()
-	Pair['Back']['Obj']:Remove()
+    Pair['Front']['Drawing']:Remove()
+    Pair['Back']['Drawing']:Remove()
 end
 
-local function DrawPair(Pair, X1, Y1, X2, Y2, Col, Thick, Outline, OutCol)
-	if Outline then
-		StrokeLine(Pair['Back'], X1, Y1, X2, Y2, OutCol, Thick + 2)
-	else
-		HideLine(Pair['Back'])
-	end
-	StrokeLine(Pair['Front'], X1, Y1, X2, Y2, Col, Thick)
+local function DrawPair(Pair, X1, Y1, X2, Y2, Color, Thickness, Outline, OutlineColor)
+    if Outline then
+        StrokeLine(Pair['Back'], X1, Y1, X2, Y2, OutlineColor, Thickness + 2)
+    else
+        HideLine(Pair['Back'])
+    end
+    StrokeLine(Pair['Front'], X1, Y1, X2, Y2, Color, Thickness)
 end
 
 -- // Flags + projection
 function ESP:Source(Key)
-	local Ext = self['ExtFlags']
-	local Val = Ext and Ext[Key]
-	if Val == nil then
-		return self['Flags'][Key]
-	end
-	return Val
+    local External = self['ExtFlags']
+    local Value = External and External[Key]
+    if Value == nil then
+        return self['Flags'][Key]
+    end
+    return Value
 end
 
 function ESP:Get(Key)
-	local Val = self['F'][Key]
-	if Val ~= nil then
-		return Val
-	end
-	return Unwrap(self:Source(Key))
+    local Value = self['Values'][Key]
+    if Value ~= nil then
+        return Value
+    end
+    return Unwrap(self:Source(Key))
 end
 
 function ESP:Color(Key, Fallback)
-	local Val = self:Get(Key)
-	return Val ~= nil and Val or Fallback
+    local Value = self:Get(Key)
+    return Value ~= nil and Value or Fallback
 end
 
 function ESP:Raw(Key)
-	local Val = self:Source(Key)
-	if type(Val) == 'table' and Val['Get'] then
-		Val = Val:Get()
-	end
-	return Val
+    local Value = self:Source(Key)
+    if type(Value) == 'table' and Value['Get'] then
+        Value = Value:Get()
+    end
+    return Value
 end
 
-function ESP:NameStr(Data)
-	local Mode = self['F']['NameType']
-	if Mode == 'Display' then
-		return Data['Display']
-	elseif Mode == 'Username' then
-		return Data['Name']
-	end
-	return Data['Both']
+function ESP:ShownName(Data)
+    local Mode = self['Values']['NameType']
+    if Mode == 'Display' then
+        return Data['Display']
+    elseif Mode == 'Username' then
+        return Data['Name']
+    end
+    return Data['Both']
 end
 
 function ESP:Wts(World)
-	local X, Y, On, Depth = self:Project(World)
-	return Vec(X, Y), On, Depth
+    local X, Y, On, Depth = self:Project(World)
+    return Vec2(X, Y), On, Depth
 end
 
 function ESP:View()
-	return Cam.CFrame, Cam.ViewportSize, Cam.FieldOfView
+    return Camera['CFrame'], Camera['ViewportSize'], Camera['FieldOfView']
 end
 
 function ESP:Mouse()
-	return Input:GetMouseLocation()
+    return UserInputService:GetMouseLocation()
 end
 
 function ESP:Project(World)
-	local V, On = Cam:WorldToViewportPoint(World)
-	return V.X, V.Y, On, V.Z
+    local Point, On = Camera:WorldToViewportPoint(World)
+    return Point['X'], Point['Y'], On, Point['Z']
 end
 
-function ESP:IsRagdolled(Hum, Char)
-	if not Hum or not Ragdolled[Hum:GetState()] or Hum.Sit or Hum.SeatPart then
-		return false
-	end
+function ESP:IsRagdolled(Humanoid, Char)
+    if not Humanoid or not Ragdolled[Humanoid:GetState()] or Humanoid['Sit'] or Humanoid['SeatPart'] then
+        return false
+    end
 
-	Char = Char or Hum.Parent
-	local Root = Char and Char:FindFirstChild('HumanoidRootPart')
-	if (Char and Char:FindFirstChild('SeatWeld')) or (Root and Root:FindFirstChild('SeatWeld')) then
-		return false
-	end
+    Char = Char or Humanoid['Parent']
+    local Root = Char and Char:FindFirstChild('HumanoidRootPart')
+    if (Char and Char:FindFirstChild('SeatWeld')) or (Root and Root:FindFirstChild('SeatWeld')) then
+        return false
+    end
 
-	if Root then
-		for _, Joint in Root:GetChildren() do
-			if Joint:IsA('Weld') or Joint:IsA('WeldConstraint') or Joint:IsA('Motor6D') then
-				local Other = (Joint.Part0 == Root and Joint.Part1) or (Joint.Part1 == Root and Joint.Part0)
-				if Other and (Other:IsA('Seat') or Other:IsA('VehicleSeat')) then
-					return false
-				end
-			end
-		end
-	end
+    if Root then
+        for _, Joint in Root:GetChildren() do
+            if Joint:IsA('Weld') or Joint:IsA('WeldConstraint') or Joint:IsA('Motor6D') then
+                local Other = (Joint['Part0'] == Root and Joint['Part1']) or (Joint['Part1'] == Root and Joint['Part0'])
+                if Other and (Other:IsA('Seat') or Other:IsA('VehicleSeat')) then
+                    return false
+                end
+            end
+        end
+    end
 
-	return true
+    return true
 end
 
-function ESP:Bounds(Obj, Char, Root, Live)
-	local Pos = Root.Position
-	local Look = self['CamPos'] - Pos
-	if Look:Dot(self['CamLook']) >= 0 then
-		return
-	end
+function ESP:Bounds(Object, Char, Root, Live)
+    local RootPosition = Root['Position']
+    local Look = self['CameraPosition'] - RootPosition
+    if Look:Dot(self['CameraLook']) >= 0 then
+        return
+    end
 
-	local Parts = Obj:Limbs(Char, Root, self['Now'])
-	if not Parts[1] then
-		return
-	end
+    local Parts = Object:Limbs(Char, Root, self['Now'])
+    if not Parts[1] then
+        return
+    end
 
-	local CF = CFrame.new(Pos) * CFrame.Angles(0, math.atan2(Look.X, Look.Z), 0)
-	local Points = Obj['Shape']
-	if Live then
-		local Lo, Hi = Fit(Parts, nil, CF:Inverse())
-		local Mid, Half = (Lo + Hi) * 0.5, (Hi - Lo) * 0.5
-		Points = Obj['Live']
-		for I = 1, 8 do
-			Points[I] = Mid + Half * BoxVerts[I]
-		end
-	end
+    local BoxFrame = CFrame['new'](RootPosition) * CFrame['Angles'](0, math['atan2'](Look['X'], Look['Z']), 0)
+    local Points = Object['Shape']
+    if Live then
+        local Lower, Upper = Fit(Parts, nil, BoxFrame:Inverse())
+        local Mid, Half = (Lower + Upper) * 0.5, (Upper - Lower) * 0.5
+        Points = Object['Live']
+        for I = 1, 8 do
+            Points[I] = Mid + Half * BoxVerts[I]
+        end
+    end
 
-	local MinX, MinY, MaxX, MaxY = Huge, Huge, -Huge, -Huge
-	for I = 1, 8 do
-		local Sx, Sy, _, Depth = self:Project(CF * Points[I])
-		if Depth <= 0.15 then
-			return
-		end
-		MinX, MaxX = Min(MinX, Sx), Max(MaxX, Sx)
-		MinY, MaxY = Min(MinY, Sy), Max(MaxY, Sy)
-	end
+    local MinX, MinY, MaxX, MaxY = Huge, Huge, -Huge, -Huge
+    for I = 1, 8 do
+        local ScreenX, ScreenY, _, Depth = self:Project(BoxFrame * Points[I])
+        if Depth <= 0.15 then
+            return
+        end
+        MinX, MaxX = Min(MinX, ScreenX), Max(MaxX, ScreenX)
+        MinY, MaxY = Min(MinY, ScreenY), Max(MaxY, ScreenY)
+    end
 
-	local Vp = self['Vp']
-	local X, Y = Floor(MinX) - 3, Floor(MinY) - 3
-	local W, H = Ceil(MaxX) + 3 - X, Ceil(MaxY) + 3 - Y
-	if MaxX < 0 or MaxY < 0 or MinX > Vp.X or MinY > Vp.Y or W > Vp.X or H > Vp.Y then
-		return
-	end
+    local ViewSize = self['ViewSize']
+    local X, Y = Floor(MinX) - 3, Floor(MinY) - 3
+    local W, H = Ceil(MaxX) + 3 - X, Ceil(MaxY) + 3 - Y
+    if
+        MaxX < 0
+        or MaxY < 0
+        or MinX > ViewSize['X']
+        or MinY > ViewSize['Y']
+        or W > ViewSize['X']
+        or H > ViewSize['Y']
+    then
+        return
+    end
 
-	return X, Y, W, H
+    return X, Y, W, H
 end
 
 -- // Template
 function ESP:Build()
-	local Clear = { BackgroundTransparency = 1 }
-	local TextBase = { BackgroundTransparency = 1, FontFace = self['Font'], Text = '', TextColor3 = White, TextSize = 12 }
+    local Clear = { ['BackgroundTransparency'] = 1 }
+    local TextBase = {
+        ['BackgroundTransparency'] = 1,
+        ['FontFace'] = self['Font'],
+        ['Text'] = '',
+        ['TextColor3'] = White,
+        ['TextSize'] = 12,
+    }
 
-	local function Group(Props)
-		return Inst('Frame', Props, Clear)
-	end
+    local function Group(Props)
+        return Create('Frame', Props, Clear)
+    end
 
-	local function Label(Props)
-		local Obj = Inst('TextLabel', Props, TextBase)
-		Stroke(Obj)
-		return Obj
-	end
+    local function Label(Props)
+        local Object = Create('TextLabel', Props, TextBase)
+        Stroke(Object)
+        return Object
+    end
 
-	local function List(Parent, Props)
-		Props['Parent'] = Parent
-		Props['SortOrder'] = Enum.SortOrder.LayoutOrder
-		return Inst('UIListLayout', Props)
-	end
+    local function List(Parent, Props)
+        Props['Parent'] = Parent
+        Props['SortOrder'] = Enum['SortOrder']['LayoutOrder']
+        return Create('UIListLayout', Props)
+    end
 
-	local Holder = Inst('Frame', {
-		BackgroundColor3 = White,
-		BackgroundTransparency = 0.6,
-		BorderSizePixel = 0,
-		Size = Off(250, 250),
-	})
+    local Holder = Create('Frame', {
+        ['BackgroundColor3'] = White,
+        ['BackgroundTransparency'] = 0.6,
+        ['BorderSizePixel'] = 0,
+        ['Size'] = FromOffset(250, 250),
+    })
 
-	-- // Left (health)
-	local Left = Group({
-		Parent = Holder,
-		AnchorPoint = Vec(1, 0),
-		AutomaticSize = Enum.AutomaticSize.X,
-		Position = Pos(0, -2, 0, 0),
-		Size = Pos(0, 1, 1, 0),
-	})
+    -- // Left (health)
+    local Left = Group({
+        ['Parent'] = Holder,
+        ['AnchorPoint'] = Vec2(1, 0),
+        ['AutomaticSize'] = Enum['AutomaticSize']['X'],
+        ['Position'] = Dim2(0, -2, 0, 0),
+        ['Size'] = Dim2(0, 1, 1, 0),
+    })
 
-	List(Left, {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 2),
-		VerticalAlignment = Enum.VerticalAlignment.Bottom,
-		VerticalFlex = Enum.UIFlexAlignment.Fill,
-	})
+    List(Left, {
+        ['FillDirection'] = Enum['FillDirection']['Horizontal'],
+        ['Padding'] = UDim['new'](0, 2),
+        ['VerticalAlignment'] = Enum['VerticalAlignment']['Bottom'],
+        ['VerticalFlex'] = Enum['UIFlexAlignment']['Fill'],
+    })
 
-	Inst('UIPadding', { Parent = Left, PaddingBottom = UDim.new(0, 1), PaddingTop = UDim.new(0, 1) })
+    Create(
+        'UIPadding',
+        { ['Parent'] = Left, ['PaddingBottom'] = UDim['new'](0, 1), ['PaddingTop'] = UDim['new'](0, 1) }
+    )
 
-	local BarHolder = Group({ Parent = Left, AutomaticSize = Enum.AutomaticSize.X, Size = Pos(0, 5, 1, 0) })
-	List(BarHolder, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, -10) })
+    local BarHolder =
+        Group({ ['Parent'] = Left, ['AutomaticSize'] = Enum['AutomaticSize']['X'], ['Size'] = Dim2(0, 5, 1, 0) })
+    List(BarHolder, { ['FillDirection'] = Enum['FillDirection']['Horizontal'], ['Padding'] = UDim['new'](0, -10) })
 
-	local HealthBack = Inst('Frame', { Parent = BarHolder, BackgroundColor3 = Black, BorderSizePixel = 0, Size = Pos(0, 4, 1, 0) })
+    local HealthBack = Create(
+        'Frame',
+        { ['Parent'] = BarHolder, ['BackgroundColor3'] = Black, ['BorderSizePixel'] = 0, ['Size'] = Dim2(0, 4, 1, 0) }
+    )
 
-	local HealthBar = Inst('Frame', {
-		Parent = HealthBack,
-		BackgroundColor3 = White,
-		BorderSizePixel = 0,
-		LayoutOrder = 1,
-		Position = Pos(0, 1, 0.25, 0),
-		Size = Pos(1, -2, 0.75, 0),
-	})
-	Stroke(HealthBar, true)
+    local HealthBar = Create('Frame', {
+        ['Parent'] = HealthBack,
+        ['BackgroundColor3'] = White,
+        ['BorderSizePixel'] = 0,
+        ['LayoutOrder'] = 1,
+        ['Position'] = Dim2(0, 1, 0.25, 0),
+        ['Size'] = Dim2(1, -2, 0.75, 0),
+    })
+    Stroke(HealthBar, true)
 
-	Inst('UIGradient', {
-		Parent = HealthBar,
-		Rotation = 90,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Rgb(0, 255, 80)),
-			ColorSequenceKeypoint.new(0.4, Rgb(255, 230, 0)),
-			ColorSequenceKeypoint.new(0.7, Rgb(255, 120, 0)),
-			ColorSequenceKeypoint.new(1, Rgb(255, 40, 40)),
-		}),
-	})
+    Create('UIGradient', {
+        ['Parent'] = HealthBar,
+        ['Rotation'] = 90,
+        ['Color'] = ColorSequence['new']({
+            ColorSequenceKeypoint['new'](0, Rgb(0, 255, 80)),
+            ColorSequenceKeypoint['new'](0.4, Rgb(255, 230, 0)),
+            ColorSequenceKeypoint['new'](0.7, Rgb(255, 120, 0)),
+            ColorSequenceKeypoint['new'](1, Rgb(255, 40, 40)),
+        }),
+    })
 
-	local HealthText = Label({
-		Parent = HealthBar,
-		AnchorPoint = Vec(0.5, 0.5),
-		Position = Pos(0.5, 0, 0, -1),
-		Size = Pos(0, 0, 0, 12),
-		TextColor3 = Rgb(0, 255, 80),
-	})
+    local HealthText = Label({
+        ['Parent'] = HealthBar,
+        ['AnchorPoint'] = Vec2(0.5, 0.5),
+        ['Position'] = Dim2(0.5, 0, 0, -1),
+        ['Size'] = Dim2(0, 0, 0, 12),
+        ['TextColor3'] = Rgb(0, 255, 80),
+    })
 
-	-- // Up (name)
-	local Up = Group({
-		Parent = Holder,
-		AnchorPoint = Vec(0, 1),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Position = Pos(0, 0, 0, -3),
-		Size = Pos(1, 0, 0, 1),
-	})
-	List(Up, {})
+    -- // Up (name)
+    local Up = Group({
+        ['Parent'] = Holder,
+        ['AnchorPoint'] = Vec2(0, 1),
+        ['AutomaticSize'] = Enum['AutomaticSize']['Y'],
+        ['Position'] = Dim2(0, 0, 0, -3),
+        ['Size'] = Dim2(1, 0, 0, 1),
+    })
+    List(Up, {})
 
-	local TitleHolder = Group({
-		Parent = Up,
-		AutomaticSize = Enum.AutomaticSize.XY,
-		Position = Pos(0, 1, 0, -5),
-		Size = Pos(1, -2, 0, 0),
-	})
+    local TitleHolder = Group({
+        ['Parent'] = Up,
+        ['AutomaticSize'] = Enum['AutomaticSize']['XY'],
+        ['Position'] = Dim2(0, 1, 0, -5),
+        ['Size'] = Dim2(1, -2, 0, 0),
+    })
 
-	local NameText = Label({ Parent = TitleHolder, AutomaticSize = Enum.AutomaticSize.Y, Size = Pos(1, 0, 1, 0) })
+    local NameText =
+        Label({ ['Parent'] = TitleHolder, ['AutomaticSize'] = Enum['AutomaticSize']['Y'], ['Size'] = Dim2(1, 0, 1, 0) })
 
-	-- // Down (distance, weapon, armor)
-	local Down = Group({
-		Parent = Holder,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Position = Pos(0, -1, 1, 1),
-		Size = Pos(1, 2, 0, 0),
-	})
+    -- // Down (distance, weapon, armor)
+    local Down = Group({
+        ['Parent'] = Holder,
+        ['AutomaticSize'] = Enum['AutomaticSize']['Y'],
+        ['Position'] = Dim2(0, -1, 1, 1),
+        ['Size'] = Dim2(1, 2, 0, 0),
+    })
 
-	local BottomList = Group({
-		Parent = Down,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Position = Pos(0, 2, 0, 0),
-		Size = Pos(1, -4, 0, 0),
-	})
-	List(BottomList, { Padding = UDim.new(0, 3) })
+    local BottomList = Group({
+        ['Parent'] = Down,
+        ['AutomaticSize'] = Enum['AutomaticSize']['Y'],
+        ['Position'] = Dim2(0, 2, 0, 0),
+        ['Size'] = Dim2(1, -4, 0, 0),
+    })
+    List(BottomList, { ['Padding'] = UDim['new'](0, 3) })
 
-	local function InfoLine(Order)
-		return Label({ Parent = BottomList, LayoutOrder = Order, Size = Pos(1, 0, 0, 12), TextYAlignment = Enum.TextYAlignment.Top })
-	end
+    local function InfoLine(Order)
+        return Label({
+            ['Parent'] = BottomList,
+            ['LayoutOrder'] = Order,
+            ['Size'] = Dim2(1, 0, 0, 12),
+            ['TextYAlignment'] = Enum['TextYAlignment']['Top'],
+        })
+    end
 
-	local DistanceText, WeaponText = InfoLine(1), InfoLine(2)
+    local DistanceText, WeaponText = InfoLine(1), InfoLine(2)
 
-	local ArmorHolder = Group({
-		Parent = BottomList,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 100,
-		Size = Pos(1, 0, 0, 0),
-	})
-	Inst('UIPadding', { Parent = ArmorHolder, PaddingTop = UDim.new(0, 3) })
+    local ArmorHolder = Group({
+        ['Parent'] = BottomList,
+        ['AutomaticSize'] = Enum['AutomaticSize']['Y'],
+        ['LayoutOrder'] = 100,
+        ['Size'] = Dim2(1, 0, 0, 0),
+    })
+    Create('UIPadding', { ['Parent'] = ArmorHolder, ['PaddingTop'] = UDim['new'](0, 3) })
 
-	local ArmorBack = Inst('Frame', { Parent = ArmorHolder, BackgroundColor3 = Black, BorderSizePixel = 0, Size = Pos(1, 0, 0, 2) })
-	Stroke(ArmorBack, true)
+    local ArmorBack = Create(
+        'Frame',
+        { ['Parent'] = ArmorHolder, ['BackgroundColor3'] = Black, ['BorderSizePixel'] = 0, ['Size'] = Dim2(1, 0, 0, 2) }
+    )
+    Stroke(ArmorBack, true)
 
-	local ArmorBar = Inst('Frame', {
-		Parent = ArmorBack,
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = White,
-		BorderSizePixel = 0,
-		Size = Pos(0.5, 0, 1, 0),
-	})
-	Stroke(ArmorBar, true)
+    local ArmorBar = Create('Frame', {
+        ['Parent'] = ArmorBack,
+        ['AutomaticSize'] = Enum['AutomaticSize']['X'],
+        ['BackgroundColor3'] = White,
+        ['BorderSizePixel'] = 0,
+        ['Size'] = Dim2(0.5, 0, 1, 0),
+    })
+    Stroke(ArmorBar, true)
 
-	Inst('UIGradient', { Parent = ArmorBar, Rotation = 90, Color = ColorSequence.new(Rgb(0, 85, 255)) })
+    Create(
+        'UIGradient',
+        { ['Parent'] = ArmorBar, ['Rotation'] = 90, ['Color'] = ColorSequence['new'](Rgb(0, 85, 255)) }
+    )
 
-	local ArmorText = Label({
-		Parent = ArmorBar,
-		AnchorPoint = Vec(0.5, 0.5),
-		Position = Pos(1, 0, 0, 1),
-		Size = Pos(0, 0, 0, 12),
-		TextColor3 = Rgb(0, 85, 255),
-		TextYAlignment = Enum.TextYAlignment.Top,
-	})
+    local ArmorText = Label({
+        ['Parent'] = ArmorBar,
+        ['AnchorPoint'] = Vec2(0.5, 0.5),
+        ['Position'] = Dim2(1, 0, 0, 1),
+        ['Size'] = Dim2(0, 0, 0, 12),
+        ['TextColor3'] = Rgb(0, 85, 255),
+        ['TextYAlignment'] = Enum['TextYAlignment']['Top'],
+    })
 
-	-- // Box strokes
-	local Inline, Outline = BoxStrokes(Holder, Rgb(212, 213, 255), Black)
+    -- // Box strokes
+    local Inline, Outline = BoxStrokes(Holder, Rgb(212, 213, 255), Black)
 
-	Inst('UIGradient', {
-		Parent = Inline,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, White),
-			ColorSequenceKeypoint.new(1, Rgb(199, 199, 199)),
-		}),
-	})
+    Create('UIGradient', {
+        ['Parent'] = Inline,
+        ['Color'] = ColorSequence['new']({
+            ColorSequenceKeypoint['new'](0, White),
+            ColorSequenceKeypoint['new'](1, Rgb(199, 199, 199)),
+        }),
+    })
 
-	-- // Right (flags)
-	local Right = Group({
-		Parent = Holder,
-		AutomaticSize = Enum.AutomaticSize.X,
-		Position = Pos(1, 2, 0, 0),
-		Size = Pos(0, 1, 1, 0),
-	})
+    -- // Right (flags)
+    local Right = Group({
+        ['Parent'] = Holder,
+        ['AutomaticSize'] = Enum['AutomaticSize']['X'],
+        ['Position'] = Dim2(1, 2, 0, 0),
+        ['Size'] = Dim2(0, 1, 1, 0),
+    })
 
-	Inst('UIPadding', { Parent = Right, PaddingTop = UDim.new(0, -3) })
+    Create('UIPadding', { ['Parent'] = Right, ['PaddingTop'] = UDim['new'](0, -3) })
 
-	local FlagsHolder = Group({
-		Parent = Right,
-		AutomaticSize = Enum.AutomaticSize.X,
-		Position = Pos(0, 2, 0, 1),
-		Size = Pos(0, 0, 1, -2),
-	})
-	List(FlagsHolder, {})
+    local FlagsHolder = Group({
+        ['Parent'] = Right,
+        ['AutomaticSize'] = Enum['AutomaticSize']['X'],
+        ['Position'] = Dim2(0, 2, 0, 1),
+        ['Size'] = Dim2(0, 0, 1, -2),
+    })
+    List(FlagsHolder, {})
 
-	local FlagText = Label({
-		Parent = FlagsHolder,
-		AutomaticSize = Enum.AutomaticSize.XY,
-		Size = Pos(1, 0, 0, 0),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-	})
+    local FlagText = Label({
+        ['Parent'] = FlagsHolder,
+        ['AutomaticSize'] = Enum['AutomaticSize']['XY'],
+        ['Size'] = Dim2(1, 0, 0, 0),
+        ['TextXAlignment'] = Enum['TextXAlignment']['Left'],
+        ['TextYAlignment'] = Enum['TextYAlignment']['Top'],
+    })
 
-	-- // Fill + corners
-	local HolderGrad = Inst('UIGradient', {
-		Parent = Holder,
-		Rotation = -90,
-		Color = ColorSequence.new(Rgb(212, 213, 255)),
-		Transparency = FillTrans['Full'],
-	})
+    -- // Fill + corners
+    local HolderGrad = Create('UIGradient', {
+        ['Parent'] = Holder,
+        ['Rotation'] = -90,
+        ['Color'] = ColorSequence['new'](Rgb(212, 213, 255)),
+        ['Transparency'] = FillTrans['Full'],
+    })
 
-	local Corners = Inst('Frame', {
-		Parent = Holder,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Size = Pos(1, 0, 1, 0),
-		Visible = false,
-		ZIndex = 3,
-	})
+    local Corners = Create('Frame', {
+        ['Parent'] = Holder,
+        ['BackgroundTransparency'] = 1,
+        ['BorderSizePixel'] = 0,
+        ['Size'] = Dim2(1, 0, 1, 0),
+        ['Visible'] = false,
+        ['ZIndex'] = 3,
+    })
 
-	local Layout = {
-		{ Pos(0, -1, 0, -1), Pos(0.3, 0, 0, 1), Vec(0, 0), 0 },
-		{ Pos(0, -1, 0, 0), Pos(0, 1, 0.3, 0), Vec(0, 0), 180 },
-		{ Pos(1, 1, 0, -1), Pos(0.3, 0, 0, 1), Vec(1, 0), 0 },
-		{ Pos(1, 1, 0, 0), Pos(0, 1, 0.3, 0), Vec(1, 0), 180 },
-		{ Pos(0, -1, 1, 1), Pos(0.3, 0, 0, 1), Vec(0, 1), 0 },
-		{ Pos(0, -1, 1, 1), Pos(0, 1, 0.3, 0), Vec(0, 1), -180 },
-		{ Pos(1, 1, 1, 1), Pos(0.3, 0, 0, 1), Vec(1, 1), 0 },
-		{ Pos(1, 1, 1, 1), Pos(0, 1, 0.3, 0), Vec(1, 1), -180 },
-	}
+    local Layout = {
+        { Dim2(0, -1, 0, -1), Dim2(0.3, 0, 0, 1), Vec2(0, 0), 0 },
+        { Dim2(0, -1, 0, 0), Dim2(0, 1, 0.3, 0), Vec2(0, 0), 180 },
+        { Dim2(1, 1, 0, -1), Dim2(0.3, 0, 0, 1), Vec2(1, 0), 0 },
+        { Dim2(1, 1, 0, 0), Dim2(0, 1, 0.3, 0), Vec2(1, 0), 180 },
+        { Dim2(0, -1, 1, 1), Dim2(0.3, 0, 0, 1), Vec2(0, 1), 0 },
+        { Dim2(0, -1, 1, 1), Dim2(0, 1, 0.3, 0), Vec2(0, 1), -180 },
+        { Dim2(1, 1, 1, 1), Dim2(0.3, 0, 0, 1), Vec2(1, 1), 0 },
+        { Dim2(1, 1, 1, 1), Dim2(0, 1, 0.3, 0), Vec2(1, 1), -180 },
+    }
 
-	local Edges, EdgeStrokes = {}, {}
-	for I, Data in Layout do
-		Edges[I] = Inst('Frame', {
-			Parent = Corners,
-			BorderSizePixel = 0,
-			BackgroundColor3 = White,
-			Position = Data[1],
-			Size = Data[2],
-			AnchorPoint = Data[3],
-			Rotation = Data[4],
-		})
-		EdgeStrokes[I] = Stroke(Edges[I])
-	end
+    local Edges, EdgeStrokes = {}, {}
+    for I, Data in Layout do
+        Edges[I] = Create('Frame', {
+            ['Parent'] = Corners,
+            ['BorderSizePixel'] = 0,
+            ['BackgroundColor3'] = White,
+            ['Position'] = Data[1],
+            ['Size'] = Data[2],
+            ['AnchorPoint'] = Data[3],
+            ['Rotation'] = Data[4],
+        })
+        EdgeStrokes[I] = Stroke(Edges[I])
+    end
 
-	return Holder, {
-		Inline = Inline,
-		Outline = Outline,
-		Corners = Corners,
-		Edges = Edges,
-		EdgeStrokes = EdgeStrokes,
-		Holder = Holder,
-		HolderGrad = HolderGrad,
-		NameText = NameText,
-		DistanceText = DistanceText,
-		WeaponText = WeaponText,
-		FlagsHolder = FlagsHolder,
-		FlagText = FlagText,
-		HealthBack = HealthBack,
-		HealthBar = HealthBar,
-		HealthText = HealthText,
-		ArmorBack = ArmorBack,
-		ArmorBar = ArmorBar,
-		ArmorText = ArmorText,
-	}
+    return Holder,
+        {
+            ['Inline'] = Inline,
+            ['Outline'] = Outline,
+            ['Corners'] = Corners,
+            ['Edges'] = Edges,
+            ['EdgeStrokes'] = EdgeStrokes,
+            ['Holder'] = Holder,
+            ['HolderGrad'] = HolderGrad,
+            ['NameText'] = NameText,
+            ['DistanceText'] = DistanceText,
+            ['WeaponText'] = WeaponText,
+            ['FlagsHolder'] = FlagsHolder,
+            ['FlagText'] = FlagText,
+            ['HealthBack'] = HealthBack,
+            ['HealthBar'] = HealthBar,
+            ['HealthText'] = HealthText,
+            ['ArmorBack'] = ArmorBack,
+            ['ArmorBar'] = ArmorBar,
+            ['ArmorText'] = ArmorText,
+        }
 end
 
 function ESP:BuildBox(Parent, InlineColor, OutlineColor)
-	local Frame = Inst('Frame', { Parent = Parent, BackgroundTransparency = 1, BorderSizePixel = 0 })
-	local Inline, Outline = BoxStrokes(Frame, InlineColor or White, OutlineColor or Black)
-	return Frame, Inline, Outline
+    local Frame = Create('Frame', { ['Parent'] = Parent, ['BackgroundTransparency'] = 1, ['BorderSizePixel'] = 0 })
+    local Inline, Outline = BoxStrokes(Frame, InlineColor or White, OutlineColor or Black)
+    return Frame, Inline, Outline
 end
 
 -- // Components
 local Base = {}
-Base.__index = Base
+Base['__index'] = Base
 
 local function Class(Parent)
-	local Object = setmetatable({}, { __index = Parent or Base })
-	Object.__index = Object
-	return Object
+    local Object = setmetatable({}, { ['__index'] = Parent or Base })
+    Object['__index'] = Object
+    return Object
 end
 
 function Base:New(Refs)
-	return setmetatable({ Items = {}, Refs = Refs }, self)
+    return setmetatable({ ['Items'] = {}, ['Refs'] = Refs }, self)
 end
 
 function Base:Kill()
-	for _, Item in self['Items'] do
-		if typeof(Item) == 'Instance' then
-			Item:Destroy()
-		end
-	end
-	table.clear(self['Items'])
+    for _, Item in self['Items'] do
+        if typeof(Item) == 'Instance' then
+            Item:Destroy()
+        end
+    end
+    table['clear'](self['Items'])
 end
 
-ESP.Box = Class()
+local BoxComponent = Class()
+ESP['Box'] = BoxComponent
 
-function ESP.Box:Draw(Esp, On, Data)
-	local Refs, F = self['Refs'], Esp['F']
-	local Is2D = On and F['BoxType'] == '2D'
+function BoxComponent:Draw(Esp, On, Data)
+    local Refs, Values = self['Refs'], Esp['Values']
+    local Is2D = On and Values['BoxType'] == '2D'
 
-	Set(Refs['Inline'], 'Enabled', Is2D)
-	Set(Refs['Outline'], 'Enabled', Is2D)
-	Set(Refs['Corners'], 'Visible', On and not Is2D)
+    Set(Refs['Inline'], 'Enabled', Is2D)
+    Set(Refs['Outline'], 'Enabled', Is2D)
+    Set(Refs['Corners'], 'Visible', On and not Is2D)
 
-	if On and not Is2D then
-		local Across, Down = Floor(Data['W'] * 0.3 + 0.5), Floor(Data['H'] * 0.3 + 0.5)
-		if self['Across'] ~= Across or self['Down'] ~= Down then
-			self['Across'], self['Down'] = Across, Down
-			for Index, Edge in Refs['Edges'] do
-				Edge.Size = Index % 2 == 1 and Off(Across, 1) or Off(1, Down)
-			end
-		end
-	end
+    if On and not Is2D then
+        local Across, Down = Floor(Data['W'] * 0.3 + 0.5), Floor(Data['H'] * 0.3 + 0.5)
+        if self['Across'] ~= Across or self['Down'] ~= Down then
+            self['Across'], self['Down'] = Across, Down
+            for Index, Edge in Refs['Edges'] do
+                Edge['Size'] = Index % 2 == 1 and FromOffset(Across, 1) or FromOffset(1, Down)
+            end
+        end
+    end
 
-	if not On then
-		return
-	end
+    if not On then
+        return
+    end
 
-	local Col, OutCol = F['BoxColor'], F['BoxOutlineColor']
-	if self['Col'] ~= Col then
-		self['Col'] = Col
-		Refs['Inline'].Color = Col
-		for _, Edge in Refs['Edges'] do
-			Edge.BackgroundColor3 = Col
-		end
-	end
+    local Color, OutlineColor = Values['BoxColor'], Values['BoxOutlineColor']
+    if self['Col'] ~= Color then
+        self['Col'] = Color
+        Refs['Inline']['Color'] = Color
+        for _, Edge in Refs['Edges'] do
+            Edge['BackgroundColor3'] = Color
+        end
+    end
 
-	if self['OutCol'] ~= OutCol then
-		self['OutCol'] = OutCol
-		Refs['Outline'].Color = OutCol
-		for _, Edge in Refs['EdgeStrokes'] do
-			Edge.Color = OutCol
-		end
-	end
+    if self['OutCol'] ~= OutlineColor then
+        self['OutCol'] = OutlineColor
+        Refs['Outline']['Color'] = OutlineColor
+        for _, Edge in Refs['EdgeStrokes'] do
+            Edge['Color'] = OutlineColor
+        end
+    end
 end
 
-ESP.Fill = Class()
+local FillComponent = Class()
+ESP['Fill'] = FillComponent
 
-function ESP.Fill:Draw(Esp, On)
-	Paint(self['Refs']['Holder'], self['Refs']['HolderGrad'], On, Esp['FCfg'], self)
+function FillComponent:Draw(Esp, On)
+    Paint(self['Refs']['Holder'], self['Refs']['HolderGrad'], On, Esp['FillConfig'], self)
 end
 
-ESP.Text = Class()
+local TextComponent = Class()
+ESP['Text'] = TextComponent
 
 local Centered = { 'NameText', 'DistanceText', 'WeaponText' }
 
-function ESP.Text:New(Refs)
-	local Self = Base.New(self, Refs)
-	for _, Key in Centered do
-		local Label = Refs[Key]
-		Label:GetPropertyChangedSignal('TextBounds'):Connect(function()
-			FitCentered(Label, Self['Width'] or 0, Self)
-		end)
-	end
-	return Self
+function TextComponent:New(Refs)
+    local Self = Base['New'](self, Refs)
+    for _, Key in Centered do
+        local Label = Refs[Key]
+        Label:GetPropertyChangedSignal('TextBounds'):Connect(function()
+            FitCentered(Label, Self['Width'] or 0, Self)
+        end)
+    end
+    return Self
 end
 
-function ESP.Text:Draw(Esp, Data)
-	local F, Refs = Esp['F'], self['Refs']
+function TextComponent:Draw(Esp, Data)
+    local Values, Refs = Esp['Values'], self['Refs']
 
-	local Width = Data['W'] - 2
-	if self['Width'] ~= Width then
-		self['Width'] = Width
-		for _, Key in Centered do
-			FitCentered(Refs[Key], Width, self)
-		end
-	end
+    local Width = Data['W'] - 2
+    if self['Width'] ~= Width then
+        self['Width'] = Width
+        for _, Key in Centered do
+            FitCentered(Refs[Key], Width, self)
+        end
+    end
 
-	local NameLabel = Refs['NameText']
-	Set(NameLabel, 'Visible', F['Names'])
-	if F['Names'] then
-		Update(self, 'NameCol', NameLabel, 'TextColor3', F['NameColor'])
-		Update(self, 'NameStr', NameLabel, 'Text', Esp:NameStr(Data))
-	end
+    local NameLabel = Refs['NameText']
+    Set(NameLabel, 'Visible', Values['Names'])
+    if Values['Names'] then
+        Update(self, 'NameCol', NameLabel, 'TextColor3', Values['NameColor'])
+        Update(self, 'ShownName', NameLabel, 'Text', Esp:ShownName(Data))
+    end
 
-	local DistLabel = Refs['DistanceText']
-	Set(DistLabel, 'Visible', F['Distance'])
-	if F['Distance'] then
-		Update(self, 'DistCol', DistLabel, 'TextColor3', F['DistanceColor'])
-		if self['Dist'] ~= Data['Dist'] then
-			self['Dist'] = Data['Dist']
-			DistLabel.Text = Data['Dist'] .. ' st'
-		end
-	end
+    local DistanceLabel = Refs['DistanceText']
+    Set(DistanceLabel, 'Visible', Values['Distance'])
+    if Values['Distance'] then
+        Update(self, 'DistCol', DistanceLabel, 'TextColor3', Values['DistanceColor'])
+        if self['Studs'] ~= Data['Studs'] then
+            self['Studs'] = Data['Studs']
+            DistanceLabel['Text'] = Data['Studs'] .. ' st'
+        end
+    end
 
-	local Tool = Data['Weapon']
-	local WeaponOn = F['Weapon'] and Tool ~= ''
-	local WeaponLabel = Refs['WeaponText']
-	Set(WeaponLabel, 'Visible', WeaponOn)
-	if WeaponOn then
-		Update(self, 'WeaponCol', WeaponLabel, 'TextColor3', F['WeaponColor'])
-		Update(self, 'Tool', WeaponLabel, 'Text', Tool)
-	end
+    local Tool = Data['Weapon']
+    local WeaponOn = Values['Weapon'] and Tool ~= ''
+    local WeaponLabel = Refs['WeaponText']
+    Set(WeaponLabel, 'Visible', WeaponOn)
+    if WeaponOn then
+        Update(self, 'WeaponCol', WeaponLabel, 'TextColor3', Values['WeaponColor'])
+        Update(self, 'Tool', WeaponLabel, 'Text', Tool)
+    end
 end
 
-ESP.Head = Class()
+local HeadComponent = Class()
+ESP['Head'] = HeadComponent
 
-function ESP.Head:Boot(Gui)
-	if self['Root'] then
-		return
-	end
+function HeadComponent:Boot(Gui)
+    if self['Root'] then
+        return
+    end
 
-	local Root = Inst('Frame', {
-		Parent = Gui,
-		AnchorPoint = Vec(0.5, 0.5),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Size = Off(50, 50),
-		Visible = false,
-	})
-	Inst('UICorner', { Parent = Root, CornerRadius = UDim.new(1, 0) })
+    local Root = Create('Frame', {
+        ['Parent'] = Gui,
+        ['AnchorPoint'] = Vec2(0.5, 0.5),
+        ['BackgroundTransparency'] = 1,
+        ['BorderSizePixel'] = 0,
+        ['Size'] = FromOffset(50, 50),
+        ['Visible'] = false,
+    })
+    Create('UICorner', { ['Parent'] = Root, ['CornerRadius'] = UDim['new'](1, 0) })
 
-	self['Stroke'] = Inst('UIStroke', { Parent = Root, Color = White, Thickness = 1 })
-	self['Outline'] = Inst('UIStroke', {
-		Parent = Root,
-		ApplyStrokeMode = BorderMode,
-		BorderOffset = UDim.new(0, -1),
-		BorderStrokePosition = Enum.BorderStrokePosition.Outer,
-		Color = Black,
-		Thickness = 3,
-		ZIndex = 0,
-	})
-	self['Inner'] = Inst('Frame', { Parent = Root, BackgroundColor3 = White, BorderSizePixel = 0, Size = Pos(1, 0, 1, 0) })
-	Inst('UICorner', { Parent = self['Inner'], CornerRadius = UDim.new(1, 0) })
+    self['Stroke'] = Create('UIStroke', { ['Parent'] = Root, ['Color'] = White, ['Thickness'] = 1 })
+    self['Outline'] = Create('UIStroke', {
+        ['Parent'] = Root,
+        ['ApplyStrokeMode'] = BorderMode,
+        ['BorderOffset'] = UDim['new'](0, -1),
+        ['BorderStrokePosition'] = Enum['BorderStrokePosition']['Outer'],
+        ['Color'] = Black,
+        ['Thickness'] = 3,
+        ['ZIndex'] = 0,
+    })
+    self['Inner'] = Create(
+        'Frame',
+        { ['Parent'] = Root, ['BackgroundColor3'] = White, ['BorderSizePixel'] = 0, ['Size'] = Dim2(1, 0, 1, 0) }
+    )
+    Create('UICorner', { ['Parent'] = self['Inner'], ['CornerRadius'] = UDim['new'](1, 0) })
 
-	self['Grad'] = Inst('UIGradient', {
-		Parent = self['Inner'],
-		Rotation = -90,
-		Color = ColorSequence.new(Rgb(255, 0, 75)),
-		Transparency = FillTrans['Full'],
-	})
+    self['Grad'] = Create('UIGradient', {
+        ['Parent'] = self['Inner'],
+        ['Rotation'] = -90,
+        ['Color'] = ColorSequence['new'](Rgb(255, 0, 75)),
+        ['Transparency'] = FillTrans['Full'],
+    })
 
-	self['Root'] = Root
-	self['Vis'] = false
-	table.insert(self['Items'], Root)
+    self['Root'] = Root
+    self['IsVisible'] = false
+    table['insert'](self['Items'], Root)
 end
 
-function ESP.Head:Hide()
-	if self['Vis'] then
-		self['Vis'] = false
-		self['Root'].Visible = false
-	end
+function HeadComponent:Hide()
+    if self['IsVisible'] then
+        self['IsVisible'] = false
+        self['Root']['Visible'] = false
+    end
 end
 
-function ESP.Head:Kill()
-	Base.Kill(self)
-	table.clear(self)
-	self['Items'] = {}
+function HeadComponent:Kill()
+    Base['Kill'](self)
+    table['clear'](self)
+    self['Items'] = {}
 end
 
-function ESP.Head:Draw(Esp, On, Data)
-	local Part = Data['Head']
-	if not On or not Part then
-		self:Hide()
-		return
-	end
+function HeadComponent:Draw(Esp, On, Data)
+    local Part = Data['Head']
+    if not On or not Part then
+        self:Hide()
+        return
+    end
 
-	local X, Y, Visible, Z = Esp:Project(Part.Position)
-	if not Visible or Z <= 0 then
-		self:Hide()
-		return
-	end
+    local X, Y, Visible, Z = Esp:Project(Part['Position'])
+    if not Visible or Z <= 0 then
+        self:Hide()
+        return
+    end
 
-	self:Boot(Esp['Gui'])
+    self:Boot(Esp['Gui'])
 
-	local Cfg, Root = Esp['HeadCfg'], self['Root']
-	local Radius = Max(Part.Size.X * 0.5 / Z * Esp['Px'], 2)
-	local Dia = Max(Floor(Radius + 0.5) * 2, 2)
-	X, Y = Floor(X + 0.5), Floor(Y + 0.5)
+    local Config, Root = Esp['HeadConfig'], self['Root']
+    local Radius = Max(Part['Size']['X'] * 0.5 / Z * Esp['PixelScale'], 2)
+    local Diameter = Max(Floor(Radius + 0.5) * 2, 2)
+    X, Y = Floor(X + 0.5), Floor(Y + 0.5)
 
-	Update(self, 'Vis', Root, 'Visible', true)
+    Update(self, 'IsVisible', Root, 'Visible', true)
 
-	if self['X'] ~= X or self['Y'] ~= Y then
-		self['X'] = X
-		self['Y'] = Y
-		Root.Position = Off(X, Y)
-	end
+    if self['X'] ~= X or self['Y'] ~= Y then
+        self['X'] = X
+        self['Y'] = Y
+        Root['Position'] = FromOffset(X, Y)
+    end
 
-	if self['Dia'] ~= Dia then
-		self['Dia'] = Dia
-		Root.Size = Off(Dia, Dia)
-	end
+    if self['Diameter'] ~= Diameter then
+        self['Diameter'] = Diameter
+        Root['Size'] = FromOffset(Diameter, Diameter)
+    end
 
-	local Ring = Cfg['Stroke']
-	local Outlined = Ring and Cfg['Outline'] and true or false
-	Set(self['Stroke'], 'Enabled', Ring and true or false)
-	Set(self['Outline'], 'Enabled', Outlined)
+    local Ring = Config['Stroke']
+    local Outlined = Ring and Config['Outline'] and true or false
+    Set(self['Stroke'], 'Enabled', Ring and true or false)
+    Set(self['Outline'], 'Enabled', Outlined)
 
-	if Ring then
-		Update(self, 'Line', self['Stroke'], 'Color', Ring)
-	end
-	if Outlined then
-		Update(self, 'OutCol', self['Outline'], 'Color', Cfg['OutlineColor'])
-	end
+    if Ring then
+        Update(self, 'Line', self['Stroke'], 'Color', Ring)
+    end
+    if Outlined then
+        Update(self, 'OutCol', self['Outline'], 'Color', Config['OutlineColor'])
+    end
 
-	Paint(self['Inner'], self['Grad'], Cfg['Fill'], Cfg, self)
+    Paint(self['Inner'], self['Grad'], Config['Fill'], Config, self)
 end
 
-ESP.Bar = Class()
+local BarComponent = Class()
+ESP['Bar'] = BarComponent
 
-function ESP.Bar:New(Back, Fill, Text, Vert)
-	local Self = Base.New(self)
-	Self['Back'] = Back
-	Self['Fill'] = Fill
-	Self['Text'] = Text
-	Self['Grad'] = Fill:FindFirstChildOfClass('UIGradient')
-	Self['Vert'] = Vert
+function BarComponent:New(Back, Fill, Text, Vertical)
+    local Self = Base['New'](self)
+    Self['Back'] = Back
+    Self['Fill'] = Fill
+    Self['Text'] = Text
+    Self['Grad'] = Fill:FindFirstChildOfClass('UIGradient')
+    Self['Vertical'] = Vertical
 
-	if Text then
-		Text:GetPropertyChangedSignal('TextBounds'):Connect(function()
-			FitAnchored(Text, Self)
-		end)
-	end
+    if Text then
+        Text:GetPropertyChangedSignal('TextBounds'):Connect(function()
+            FitAnchored(Text, Self)
+        end)
+    end
 
-	return Self
+    return Self
 end
 
-function ESP.Bar:SetGrad(Cfg, From, To, Steps)
-	local Grad = self['Grad']
-	if not Grad then
-		return
-	end
+function BarComponent:SetGrad(Config, From, To, Steps)
+    local Gradient = self['Grad']
+    if not Gradient then
+        return
+    end
 
-	From = Clamp(From or 0, 0, 1)
-	To = Clamp(To or 1, 0, 1)
-	if To <= From then
-		To = Min(From + 0.001, 1)
-	end
+    From = Clamp(From or 0, 0, 1)
+    To = Clamp(To or 1, 0, 1)
+    if To <= From then
+        To = Min(From + 0.001, 1)
+    end
 
-	Steps = Steps or 40
-	local QFrom = Floor(From * Steps + 0.5)
-	local QTo = Floor(To * Steps + 0.5)
-	local Stamp = Cfg['Stamp']
+    Steps = Steps or 40
+    local StepFrom = Floor(From * Steps + 0.5)
+    local StepTo = Floor(To * Steps + 0.5)
+    local Stamp = Config['Stamp']
 
-	if self['QFrom'] == QFrom and self['QTo'] == QTo and self['Stamp'] == Stamp then
-		return
-	end
+    if self['StepFrom'] == StepFrom and self['StepTo'] == StepTo and self['Stamp'] == Stamp then
+        return
+    end
 
-	self['QFrom'] = QFrom
-	self['QTo'] = QTo
-	self['Stamp'] = Stamp
+    self['StepFrom'] = StepFrom
+    self['StepTo'] = StepTo
+    self['Stamp'] = Stamp
 
-	local Colors, Stops = Cfg['Colors'], Cfg['Stops']
-	local Span = To - From
-	local Points = { ColorSequenceKeypoint.new(0, SampleGrad(Colors, Stops, From)) }
+    local Colors, Stops = Config['Colors'], Config['Stops']
+    local Span = To - From
+    local Points = { ColorSequenceKeypoint['new'](0, SampleGrad(Colors, Stops, From)) }
 
-	for I = 1, #Colors do
-		local T = Stops and Stops[I] or ((I - 1) / Max(#Colors - 1, 1))
-		if T > From + 0.001 and T < To - 0.001 then
-			Points[#Points + 1] = ColorSequenceKeypoint.new((T - From) / Span, Colors[I])
-		end
-	end
+    for I = 1, #Colors do
+        local T = Stops and Stops[I] or ((I - 1) / Max(#Colors - 1, 1))
+        if T > From + 0.001 and T < To - 0.001 then
+            Points[#Points + 1] = ColorSequenceKeypoint['new']((T - From) / Span, Colors[I])
+        end
+    end
 
-	Points[#Points + 1] = ColorSequenceKeypoint.new(1, SampleGrad(Colors, Stops, To))
-	Grad.Color = ColorSequence.new(Points)
+    Points[#Points + 1] = ColorSequenceKeypoint['new'](1, SampleGrad(Colors, Stops, To))
+    Gradient['Color'] = ColorSequence['new'](Points)
 end
 
-function ESP.Bar:Draw(On, Pct, Val, Cfg, Span, Direct)
-	Set(self['Back'], 'Visible', On)
-	Set(self['Back'].Parent, 'Visible', On)
+function BarComponent:Draw(On, Percent, Value, Config, Span, Direct)
+    Set(self['Back'], 'Visible', On)
+    Set(self['Back']['Parent'], 'Visible', On)
 
-	if not On then
-		return
-	end
+    if not On then
+        return
+    end
 
-	Pct = Clamp(Pct or 0, 0, 1)
-	local Vert = self['Vert']
+    Percent = Clamp(Percent or 0, 0, 1)
+    local Vertical = self['Vertical']
 
-	local Now = Clock()
-	if self['To'] == nil or Direct then
-		self['From'], self['To'], self['Start'] = Pct, Pct, Now
-	elseif Abs(self['To'] - Pct) >= 0.01 then
-		self['From'], self['To'], self['Start'] = self['Shown'], Pct, Now
-	end
+    local Now = Clock()
+    if self['To'] == nil or Direct then
+        self['From'], self['To'], self['Start'] = Percent, Percent, Now
+    elseif Abs(self['To'] - Percent) >= 0.01 then
+        self['From'], self['To'], self['Start'] = self['Shown'], Percent, Now
+    end
 
-	local Alpha = Min((Now - self['Start']) / BarTime, 1)
-	local Shown = self['From'] + (self['To'] - self['From']) * (1 - (1 - Alpha) ^ 2)
-	local Filled = Floor(Span * Shown + 0.5)
-	self['Shown'] = Shown
-	self:SetGrad(Cfg, Vert and Span > 0 and 1 - Filled / Span or 0, 1, Max(Span, 1))
+    local Alpha = Min((Now - self['Start']) / BarTime, 1)
+    local Shown = self['From'] + (self['To'] - self['From']) * (1 - (1 - Alpha) ^ 2)
+    local Filled = Floor(Span * Shown + 0.5)
+    self['Shown'] = Shown
+    self:SetGrad(Config, Vertical and Span > 0 and 1 - Filled / Span or 0, 1, Max(Span, 1))
 
-	if self['Filled'] ~= Filled or self['Span'] ~= Span then
-		self['Filled'], self['Span'] = Filled, Span
-		if Vert then
-			self['Fill'].Size = Pos(1, -2, 0, Filled)
-			self['Fill'].Position = Pos(0, 1, 0, Span - Filled)
-		else
-			self['Fill'].Size = Pos(0, Filled, 1, 0)
-		end
-	end
+    if self['Filled'] ~= Filled or self['Span'] ~= Span then
+        self['Filled'], self['Span'] = Filled, Span
+        if Vertical then
+            self['Fill']['Size'] = Dim2(1, -2, 0, Filled)
+            self['Fill']['Position'] = Dim2(0, 1, 0, Span - Filled)
+        else
+            self['Fill']['Size'] = Dim2(0, Filled, 1, 0)
+        end
+    end
 
-	local Label = self['Text']
-	if not Label then
-		return
-	end
+    local Label = self['Text']
+    if not Label then
+        return
+    end
 
-	Val = Val or Floor(Pct * 100 + 0.5)
-	Set(Label, 'Visible', Cfg['Text'] and Val > 0 and Pct < 1)
+    Value = Value or Floor(Percent * 100 + 0.5)
+    Set(Label, 'Visible', Config['Text'] and Value > 0 and Percent < 1)
 
-	local Col = Cfg['TextCol']
-	if Cfg['Dynamic'] and Cfg['Stops'] then
-		Col = SampleGrad(Cfg['Colors'], Cfg['Stops'], Vert and Span > 0 and 1 - Filled / Span or 0)
-	end
-	Update(self, 'Col', Label, 'TextColor3', Col)
+    local Color = Config['TextCol']
+    if Config['Dynamic'] and Config['Stops'] then
+        Color = SampleGrad(Config['Colors'], Config['Stops'], Vertical and Span > 0 and 1 - Filled / Span or 0)
+    end
+    Update(self, 'Col', Label, 'TextColor3', Color)
 
-	if self['Val'] ~= Val then
-		self['Val'] = Val
-		Label.Text = tostring(Val)
-		FitAnchored(Label, self)
-	end
+    if self['Value'] ~= Value then
+        self['Value'] = Value
+        Label['Text'] = tostring(Value)
+        FitAnchored(Label, self)
+    end
 end
 
-ESP.Flag = Class()
+local FlagComponent = Class()
+ESP['Flag'] = FlagComponent
 
-function ESP.Flag:New(Refs)
-	local Self = Base.New(self, Refs)
-	Refs['FlagText'].Visible = false
-	Self['Labels'] = {}
-	Self['Hold'] = {}
-	return Self
+function FlagComponent:New(Refs)
+    local Self = Base['New'](self, Refs)
+    Refs['FlagText']['Visible'] = false
+    Self['Labels'] = {}
+    Self['Hold'] = {}
+    return Self
 end
 
-function ESP.Flag:Label(Name, Order, Col)
-	local Entry = self['Labels'][Name]
-	if not Entry then
-		local Lbl = self['Refs']['FlagText']:Clone()
-		Lbl.Name = '\0'
-		Lbl.Text = Name
-		Lbl.Parent = self['Refs']['FlagsHolder']
-		Entry = { Lbl = Lbl, Vis = false }
-		self['Labels'][Name] = Entry
-		table.insert(self['Items'], Lbl)
-	end
+function FlagComponent:Label(Name, Order, Color)
+    local Entry = self['Labels'][Name]
+    if not Entry then
+        local FlagLabel = self['Refs']['FlagText']:Clone()
+        FlagLabel['Name'] = '\0'
+        FlagLabel['Text'] = Name
+        FlagLabel['Parent'] = self['Refs']['FlagsHolder']
+        Entry = { ['FlagLabel'] = FlagLabel, ['IsVisible'] = false }
+        self['Labels'][Name] = Entry
+        table['insert'](self['Items'], FlagLabel)
+    end
 
-	local Lbl = Entry['Lbl']
-	Update(Entry, 'Order', Lbl, 'LayoutOrder', Order)
-	Update(Entry, 'Col', Lbl, 'TextColor3', Col)
-	Update(Entry, 'Vis', Lbl, 'Visible', true)
+    local FlagLabel = Entry['FlagLabel']
+    Update(Entry, 'Order', FlagLabel, 'LayoutOrder', Order)
+    Update(Entry, 'Col', FlagLabel, 'TextColor3', Color)
+    Update(Entry, 'IsVisible', FlagLabel, 'Visible', true)
 end
 
-function ESP.Flag:Draw(Esp, On, Data)
-	Set(self['Refs']['FlagsHolder'], 'Visible', On)
-	local Flags = Data['Flags']
-	if not On or not Flags then
-		return
-	end
+function FlagComponent:Draw(Esp, On, Data)
+    Set(self['Refs']['FlagsHolder'], 'Visible', On)
+    local Flags = Data['Flags']
+    if not On or not Flags then
+        return
+    end
 
-	local Col = Esp['F']['FlagColor']
-	local Now = Esp['Now']
-	local Hold = self['Hold']
-	local Order = 0
+    local Color = Esp['Values']['FlagColor']
+    local Now = Esp['Now']
+    local Hold = self['Hold']
+    local Order = 0
 
-	for _, Name in FlagOrder do
-		local Active = Flags[Name]
-		if Active then
-			Hold[Name] = Now
-		end
+    for _, Name in FlagOrder do
+        local Active = Flags[Name]
+        if Active then
+            Hold[Name] = Now
+        end
 
-		local Stamp = Hold[Name]
-		if Active or (Stamp and Now - Stamp < FlagHold) then
-			Order += 1
-			self:Label(Name, Order, Col)
-		elseif self['Labels'][Name] then
-			local Entry = self['Labels'][Name]
-			Update(Entry, 'Vis', Entry['Lbl'], 'Visible', false)
-		end
-	end
+        local Stamp = Hold[Name]
+        if Active or (Stamp and Now - Stamp < FlagHold) then
+            Order += 1
+            self:Label(Name, Order, Color)
+        elseif self['Labels'][Name] then
+            local Entry = self['Labels'][Name]
+            Update(Entry, 'IsVisible', Entry['FlagLabel'], 'Visible', false)
+        end
+    end
 end
 
 -- // Finobe's r15 skeleton mapping system | https://github.com/i77lhm
-ESP.Skel = Class()
+local SkeletonComponent = Class()
+ESP['Skeleton'] = SkeletonComponent
 
-function ESP.Skel:New()
-	local Self = Base.New(self)
-	Self['Map'] = {}
-	Self['Stamp'] = 0
-	return Self
+function SkeletonComponent:New()
+    local Self = Base['New'](self)
+    Self['Map'] = {}
+    Self['Stamp'] = 0
+    return Self
 end
 
-function ESP.Skel:Hide()
-	local Pairs = self['Pairs']
-	if Pairs then
-		for I = 1, BoneMax do
-			HidePair(Pairs[I])
-		end
-	end
+function SkeletonComponent:Hide()
+    local Pairs = self['Pairs']
+    if Pairs then
+        for I = 1, BoneMax do
+            HidePair(Pairs[I])
+        end
+    end
 end
 
-function ESP.Skel:Build(Char, Now)
-	if self['Char'] == Char and Now - self['Stamp'] < 0.5 then
-		return self['Map']
-	end
+function SkeletonComponent:Build(Char, Now)
+    if self['Char'] == Char and Now - self['Stamp'] < 0.5 then
+        return self['Map']
+    end
 
-	self['Char'] = Char
-	self['Stamp'] = Now
+    self['Char'] = Char
+    self['Stamp'] = Now
 
-	local Map = self['Map']
-	table.clear(Map)
+    local Map = self['Map']
+    table['clear'](Map)
 
-	local Rig = Char:FindFirstChild('UpperTorso') and Bones['R15'] or Bones['R6']
-	local function Resolve(Node)
-		local Part = Char:FindFirstChild(JointName(Node))
-		if not Part or type(Node) == 'string' or type(Node[2]) ~= 'string' then
-			return Part, Node
-		end
+    local Rig = Char:FindFirstChild('UpperTorso') and Bones['R15'] or Bones['R6']
+    local function GetJoint(Node)
+        local Part = Char:FindFirstChild(JointName(Node))
+        if not Part or type(Node) == 'string' or type(Node[2]) ~= 'string' then
+            return Part, Node
+        end
 
-		-- // the motor lives in its Part1, so Part.CFrame * C1 is the joint even while animated
-		local Motor = Part:FindFirstChild(Node[2])
-		if Motor and Motor:IsA('JointInstance') then
-			return Part, { Node[1], Motor.C1.Position }
-		end
-		return nil, nil
-	end
+        local Motor = Part:FindFirstChild(Node[2])
+        if Motor and Motor:IsA('JointInstance') then
+            return Part, { Node[1], Motor['C1']['Position'] }
+        end
+        return nil, nil
+    end
 
-	for I = 1, #Rig do
-		local A, NodeA = Resolve(Rig[I][1])
-		local B, NodeB = Resolve(Rig[I][2])
-		if A and B then
-			Map[I] = { A, NodeA, B, NodeB }
-		end
-	end
+    for I = 1, #Rig do
+        local PartA, NodeA = GetJoint(Rig[I][1])
+        local PartB, NodeB = GetJoint(Rig[I][2])
+        if PartA and PartB then
+            Map[I] = { PartA, NodeA, PartB, NodeB }
+        end
+    end
 
-	return Map
+    return Map
 end
 
-function ESP.Skel:Draw(Esp, On, Data)
-	if not On then
-		self:Hide()
-		return
-	end
+function SkeletonComponent:Draw(Esp, On, Data)
+    if not On then
+        self:Hide()
+        return
+    end
 
-	if not self['Pairs'] then
-		self['Pairs'] = table.create(BoneMax)
-		for I = 1, BoneMax do
-			self['Pairs'][I] = NewPair(Esp['LineParent'])
-		end
-	end
+    if not self['Pairs'] then
+        self['Pairs'] = table['create'](BoneMax)
+        for I = 1, BoneMax do
+            self['Pairs'][I] = NewPair(Esp['LineParent'])
+        end
+    end
 
-	local F, Pairs = Esp['F'], self['Pairs']
-	local Map = self:Build(Data['Char'], Esp['Now'])
+    local Values, Pairs = Esp['Values'], self['Pairs']
+    local Map = self:Build(Data['Char'], Esp['Now'])
 
-	for I = 1, BoneMax do
-		local Bone = Map[I]
-		local X1, Y1, OnA, X2, Y2, OnB
-		if Bone then
-			X1, Y1, OnA = Esp:Project(JointPos(Bone[1], Bone[2]))
-			X2, Y2, OnB = Esp:Project(JointPos(Bone[3], Bone[4]))
-		end
+    for I = 1, BoneMax do
+        local Bone = Map[I]
+        local X1, Y1, OnA, X2, Y2, OnB
+        if Bone then
+            X1, Y1, OnA = Esp:Project(JointPos(Bone[1], Bone[2]))
+            X2, Y2, OnB = Esp:Project(JointPos(Bone[3], Bone[4]))
+        end
 
-		if OnA and OnB then
-			DrawPair(Pairs[I], X1, Y1, X2, Y2, F['SkeletonColor'], 1, F['SkeletonOutline'], F['SkeletonOutlineColor'])
-		else
-			HidePair(Pairs[I])
-		end
-	end
+        if OnA and OnB then
+            DrawPair(
+                Pairs[I],
+                X1,
+                Y1,
+                X2,
+                Y2,
+                Values['SkeletonColor'],
+                1,
+                Values['SkeletonOutline'],
+                Values['SkeletonOutlineColor']
+            )
+        else
+            HidePair(Pairs[I])
+        end
+    end
 end
 
-function ESP.Skel:Kill()
-	if self['Pairs'] then
-		for _, Pair in self['Pairs'] do
-			KillPair(Pair)
-		end
-		self['Pairs'] = nil
-	end
-	table.clear(self['Map'])
+function SkeletonComponent:Kill()
+    if self['Pairs'] then
+        for _, Pair in self['Pairs'] do
+            KillPair(Pair)
+        end
+        self['Pairs'] = nil
+    end
+    table['clear'](self['Map'])
 end
 
-ESP.HL = Class()
+local HighlightComponent = Class()
+ESP['Highlighter'] = HighlightComponent
 
-function ESP.HL:Hide()
-	local Obj = self['Inst']
-	if not Obj or not self['On'] then
-		return
-	end
+function HighlightComponent:Hide()
+    local Object = self['Inst']
+    if not Object or not self['On'] then
+        return
+    end
 
-	self['On'] = false
-	self['Char'] = nil
-	Obj.Enabled = false
-	Obj.Adornee = nil
+    self['On'] = false
+    self['Char'] = nil
+    Object['Enabled'] = false
+    Object['Adornee'] = nil
 end
 
-function ESP.HL:Draw(Esp, On, Char, Hum)
-	if not On or not Char or not Hum or Hum.Health <= 0 then
-		self:Hide()
-		return
-	end
+function HighlightComponent:Draw(Esp, On, Char, Humanoid)
+    if not On or not Char or not Humanoid or Humanoid['Health'] <= 0 then
+        self:Hide()
+        return
+    end
 
-	if not self['Inst'] then
-		self['Inst'] = Inst('Highlight', {
-			Parent = Hui,
-			Enabled = false,
-			FillColor = White,
-			FillTransparency = 0.5,
-			OutlineColor = Black,
-			OutlineTransparency = 0,
-			DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
-		})
-		table.insert(self['Items'], self['Inst'])
-	end
+    if not self['Inst'] then
+        self['Inst'] = Create('Highlight', {
+            ['Parent'] = GuiParent,
+            ['Enabled'] = false,
+            ['FillColor'] = White,
+            ['FillTransparency'] = 0.5,
+            ['OutlineColor'] = Black,
+            ['OutlineTransparency'] = 0,
+            ['DepthMode'] = Enum['HighlightDepthMode']['AlwaysOnTop'],
+        })
+        table['insert'](self['Items'], self['Inst'])
+    end
 
-	local F, Obj = Esp['F'], self['Inst']
-	local OutTrans = F['HighlightOutline'] and F['HighlightOutlineTransparency'] or 1
+    local Values, Object = Esp['Values'], self['Inst']
+    local OutlineTransparency = Values['HighlightOutline'] and Values['HighlightOutlineTransparency'] or 1
 
-	Update(self, 'Char', Obj, 'Adornee', Char)
-	Update(self, 'Fill', Obj, 'FillColor', F['HighlightFill'])
-	Update(self, 'Trans', Obj, 'FillTransparency', F['HighlightFillTransparency'])
-	Update(self, 'OutCol', Obj, 'OutlineColor', F['HighlightOutlineColor'])
-	Update(self, 'OutTrans', Obj, 'OutlineTransparency', OutTrans)
-	Update(self, 'Depth', Obj, 'DepthMode', DepthMode[F['HighlightDepth']] or DepthMode['AlwaysOnTop'])
-	Update(self, 'On', Obj, 'Enabled', true)
+    Update(self, 'Char', Object, 'Adornee', Char)
+    Update(self, 'Fill', Object, 'FillColor', Values['HighlightFill'])
+    Update(self, 'Trans', Object, 'FillTransparency', Values['HighlightFillTransparency'])
+    Update(self, 'OutCol', Object, 'OutlineColor', Values['HighlightOutlineColor'])
+    Update(self, 'OutTrans', Object, 'OutlineTransparency', OutlineTransparency)
+    Update(self, 'Depth', Object, 'DepthMode', DepthMode[Values['HighlightDepth']] or DepthMode['AlwaysOnTop'])
+    Update(self, 'On', Object, 'Enabled', true)
 end
 
-local Single = Class()
+local SingleLine = Class()
 
-function Single:Hide()
-	HidePair(self['Pair'])
+function SingleLine:Hide()
+    HidePair(self['Pair'])
 end
 
-function Single:Kill()
-	if self['Pair'] then
-		KillPair(self['Pair'])
-		self['Pair'] = nil
-	end
+function SingleLine:Kill()
+    if self['Pair'] then
+        KillPair(self['Pair'])
+        self['Pair'] = nil
+    end
 end
 
-ESP.Trace = Class(Single)
+local TracerComponent = Class(SingleLine)
+ESP['Trace'] = TracerComponent
 
-function ESP.Trace:Draw(Esp, On, Data)
-	if not On then
-		self:Hide()
-		return
-	end
+function TracerComponent:Draw(Esp, On, Data)
+    if not On then
+        self:Hide()
+        return
+    end
 
-	self['Pair'] = self['Pair'] or NewPair(Esp['LineParent'])
+    self['Pair'] = self['Pair'] or NewPair(Esp['LineParent'])
 
-	local F = Esp['F']
-	local X2 = Data['X'] + Data['W'] * 0.5
-	local Y2 = Data['Y'] + Data['H'] * 0.5
-	DrawPair(self['Pair'], Esp['FromX'], Esp['FromY'], X2, Y2, F['TracerColor'], F['TracerThickness'], F['TracerOutline'], F['TracerOutlineColor'])
+    local Values = Esp['Values']
+    local X2 = Data['X'] + Data['W'] * 0.5
+    local Y2 = Data['Y'] + Data['H'] * 0.5
+    DrawPair(
+        self['Pair'],
+        Esp['FromX'],
+        Esp['FromY'],
+        X2,
+        Y2,
+        Values['TracerColor'],
+        Values['TracerThickness'],
+        Values['TracerOutline'],
+        Values['TracerOutlineColor']
+    )
 end
 
-ESP.Look = Class(Single)
+local LookComponent = Class(SingleLine)
+ESP['Look'] = LookComponent
 
-function ESP.Look:Draw(Esp, On, Data)
-	local Head = Data['Head']
-	if not On or not Head then
-		self:Hide()
-		return
-	end
+function LookComponent:Draw(Esp, On, Data)
+    local Head = Data['Head']
+    if not On or not Head then
+        self:Hide()
+        return
+    end
 
-	local F, CF = Esp['F'], Head.CFrame
-	local X1, Y1, OnA = Esp:Project(CF.Position)
-	local X2, Y2, OnB = Esp:Project(CF.Position + CF.LookVector * F['LookLength'])
+    local Values, HeadFrame = Esp['Values'], Head['CFrame']
+    local X1, Y1, OnA = Esp:Project(HeadFrame['Position'])
+    local X2, Y2, OnB = Esp:Project(HeadFrame['Position'] + HeadFrame['LookVector'] * Values['LookLength'])
 
-	if not OnA and not OnB then
-		self:Hide()
-		return
-	end
+    if not OnA and not OnB then
+        self:Hide()
+        return
+    end
 
-	self['Pair'] = self['Pair'] or NewPair(Esp['LineParent'])
-	DrawPair(self['Pair'], X1, Y1, X2, Y2, F['LookColor'], F['LookThickness'], F['LookOutline'], F['LookOutlineColor'])
+    self['Pair'] = self['Pair'] or NewPair(Esp['LineParent'])
+    DrawPair(
+        self['Pair'],
+        X1,
+        Y1,
+        X2,
+        Y2,
+        Values['LookColor'],
+        Values['LookThickness'],
+        Values['LookOutline'],
+        Values['LookOutlineColor']
+    )
 end
 
 -- // Player object
-local Lazy = { 'Skel', 'HL', 'Head', 'Trace', 'Look' }
+local Lazy = { 'Skeleton', 'Highlighter', 'Head', 'Trace', 'Look' }
 local Templated = { 'Box', 'Fill', 'Text', 'Health', 'Armor', 'Flag' }
 
-ESP.Object = {}
-ESP.Object.__index = ESP.Object
+local PlayerObject = {}
+PlayerObject['__index'] = PlayerObject
+ESP['Object'] = PlayerObject
 
-function ESP.Object:New(Plr, Esp)
-	local Self = setmetatable({
-		Plr = Plr,
-		Name = Plr.Name,
-		Display = Plr.DisplayName,
-		Both = Plr.DisplayName .. ' (@' .. Plr.Name .. ')',
-		Limb = {},
-		Spare = {},
-		Live = {},
-		Stamp = 0,
-		Data = { Flags = {} },
-		Ready = false,
-	}, ESP.Object)
+function PlayerObject:New(Player, Esp)
+    local Self = setmetatable({
+        ['Player'] = Player,
+        ['Name'] = Player['Name'],
+        ['Display'] = Player['DisplayName'],
+        ['Both'] = Player['DisplayName'] .. ' (@' .. Player['Name'] .. ')',
+        ['Limb'] = {},
+        ['Spare'] = {},
+        ['Live'] = {},
+        ['Stamp'] = 0,
+        ['Data'] = { ['Flags'] = {} },
+        ['Ready'] = false,
+    }, PlayerObject)
 
-	for _, Key in Lazy do
-		Self[Key] = (Esp or ESP)[Key]:New()
-	end
+    for _, Key in Lazy do
+        Self[Key] = (Esp or ESP)[Key]:New()
+    end
 
-	return Self
+    return Self
 end
 
-function ESP.Object:Boot(Esp)
-	if self['Ready'] then
-		return
-	end
+function PlayerObject:Boot(Esp)
+    if self['Ready'] then
+        return
+    end
 
-	local Root, Lookup = CloneTree(Esp['Temp'])
-	Root.Visible = false
-	Root.Parent = Esp['Gui']
-	self['Root'] = Root
+    local Root, Lookup = CloneTree(Esp['Template'])
+    Root['Visible'] = false
+    Root['Parent'] = Esp['Gui']
+    self['Root'] = Root
 
-	local Refs = {}
-	for Key, Obj in Esp['TempRefs'] do
-		if type(Obj) == 'table' then
-			Refs[Key] = {}
-			for I, Item in Obj do
-				Refs[Key][I] = Lookup[Item]
-			end
-		else
-			Refs[Key] = Lookup[Obj]
-		end
-	end
+    local Refs = {}
+    for Key, Object in Esp['TemplateRefs'] do
+        if type(Object) == 'table' then
+            Refs[Key] = {}
+            for I, Item in Object do
+                Refs[Key][I] = Lookup[Item]
+            end
+        else
+            Refs[Key] = Lookup[Object]
+        end
+    end
 
-	self['Box'] = ESP.Box:New(Refs)
-	self['Fill'] = ESP.Fill:New(Refs)
-	self['Text'] = ESP.Text:New(Refs)
-	self['Health'] = ESP.Bar:New(Refs['HealthBack'], Refs['HealthBar'], Refs['HealthText'], true)
-	self['Armor'] = ESP.Bar:New(Refs['ArmorBack'], Refs['ArmorBar'], Refs['ArmorText'], false)
-	self['Flag'] = ESP.Flag:New(Refs)
-	self['Ready'] = true
+    self['Box'] = BoxComponent:New(Refs)
+    self['Fill'] = FillComponent:New(Refs)
+    self['Text'] = TextComponent:New(Refs)
+    self['Health'] = BarComponent:New(Refs['HealthBack'], Refs['HealthBar'], Refs['HealthText'], true)
+    self['Armor'] = BarComponent:New(Refs['ArmorBack'], Refs['ArmorBar'], Refs['ArmorText'], false)
+    self['Flag'] = FlagComponent:New(Refs)
+    self['Ready'] = true
 end
 
-function ESP.Object:Refresh()
-	local Char = self['Plr'].Character
-	if Char ~= self['Char'] then
-		self['Char'] = Char
-		self['Hum'] = nil
-		self['Part'] = nil
-		self['HeadPart'] = nil
-		self['Tool'] = nil
-		self['ToolStr'] = ''
-		self['Base'] = nil
-		self['Skel']['Char'] = nil
-	end
+function PlayerObject:Refresh()
+    local Char = self['Player']['Character']
+    if Char ~= self['Char'] then
+        self['Char'] = Char
+        self['Hum'] = nil
+        self['Part'] = nil
+        self['HeadPart'] = nil
+        self['Tool'] = nil
+        self['ToolName'] = ''
+        self['Base'] = nil
+        self['Skeleton']['Char'] = nil
+    end
 
-	if not Char then
-		return
-	end
+    if not Char then
+        return
+    end
 
-	local Hum = self['Hum']
-	if not Hum or Hum.Parent ~= Char then
-		Hum = Char:FindFirstChildOfClass('Humanoid')
-		self['Hum'] = Hum
-	end
+    local Humanoid = self['Hum']
+    if not Humanoid or Humanoid['Parent'] ~= Char then
+        Humanoid = Char:FindFirstChildOfClass('Humanoid')
+        self['Hum'] = Humanoid
+    end
 
-	local Part = self['Part']
-	if not Part or Part.Parent ~= Char then
-		self['Part'] = Char:FindFirstChild('HumanoidRootPart')
-			or Char:FindFirstChild('UpperTorso')
-			or Char:FindFirstChild('Torso')
-			or Char:FindFirstChild('LowerTorso')
-			or Char:FindFirstChild('Head')
-	end
+    local Part = self['Part']
+    if not Part or Part['Parent'] ~= Char then
+        self['Part'] = Char:FindFirstChild('HumanoidRootPart')
+            or Char:FindFirstChild('UpperTorso')
+            or Char:FindFirstChild('Torso')
+            or Char:FindFirstChild('LowerTorso')
+            or Char:FindFirstChild('Head')
+    end
 
-	local HeadPart = self['HeadPart']
-	if not HeadPart or HeadPart.Parent ~= Char then
-		self['HeadPart'] = Char:FindFirstChild('Head')
-	end
+    local HeadPart = self['HeadPart']
+    if not HeadPart or HeadPart['Parent'] ~= Char then
+        self['HeadPart'] = Char:FindFirstChild('Head')
+    end
 
-	return Char, Hum, self['Part']
+    return Char, Humanoid, self['Part']
 end
 
-function ESP.Object:Limbs(Char, Root, Now)
-	if self['Base'] == Root and Now - self['Stamp'] < 0.5 then
-		return self['Limb']
-	end
+function PlayerObject:Limbs(Char, Root, Now)
+    if self['Base'] == Root and Now - self['Stamp'] < 0.5 then
+        return self['Limb']
+    end
 
-	self['Stamp'] = Now
-	local Old, Limb, Head = self['Limb'], self['Spare'], self['HeadPart']
-	table.clear(Limb)
+    self['Stamp'] = Now
+    local Old, Limb, Head = self['Limb'], self['Spare'], self['HeadPart']
+    table['clear'](Limb)
 
-	for _, Part in Char:GetChildren() do
-		if BodyPart[Part.Name] and Part:IsA('BasePart') then
-			Limb[#Limb + 1] = Part
-		elseif Head and Part:IsA('Accessory') then
-			local Handle = Part:FindFirstChild('Handle')
-			local Weld = Handle and Handle:FindFirstChildWhichIsA('JointInstance')
-			if Weld and (Weld.Part0 == Head or Weld.Part1 == Head) then
-				Limb[#Limb + 1] = Handle
-			end
-		end
-	end
+    for _, Part in Char:GetChildren() do
+        if BodyPart[Part['Name']] and Part:IsA('BasePart') then
+            Limb[#Limb + 1] = Part
+        elseif Head and Part:IsA('Accessory') then
+            local Handle = Part:FindFirstChild('Handle')
+            local Weld = Handle and Handle:FindFirstChildWhichIsA('JointInstance')
+            if Weld and (Weld['Part0'] == Head or Weld['Part1'] == Head) then
+                Limb[#Limb + 1] = Handle
+            end
+        end
+    end
 
-	self['Limb'], self['Spare'] = Limb, Old
+    self['Limb'], self['Spare'] = Limb, Old
 
-	local Same = self['Base'] == Root and #Old == #Limb
-	for I = 1, Same and #Limb or 0 do
-		if Old[I] ~= Limb[I] then
-			Same = false
-			break
-		end
-	end
+    local Same = self['Base'] == Root and #Old == #Limb
+    for I = 1, Same and #Limb or 0 do
+        if Old[I] ~= Limb[I] then
+            Same = false
+            break
+        end
+    end
 
-	if not Same and Limb[1] then
-		self['Base'] = Root
-		self['Shape'] = Shape(Limb, RestPose(Root, Limb))
-	end
+    if not Same and Limb[1] then
+        self['Base'] = Root
+        self['Shape'] = Shape(Limb, RestPose(Root, Limb))
+    end
 
-	return Limb
+    return Limb
 end
 
-function ESP.Object:Weapon(Char)
-	local Tool = Char:FindFirstChildOfClass('Tool')
-	if Tool == self['Tool'] then
-		return self['ToolStr']
-	end
+function PlayerObject:Weapon(Char)
+    local Tool = Char:FindFirstChildOfClass('Tool')
+    if Tool == self['Tool'] then
+        return self['ToolName']
+    end
 
-	self['Tool'] = Tool
-	if not Tool then
-		self['ToolStr'] = ''
-	elseif Tool.Name:sub(1, 1) == '[' and Tool.Name:sub(-1) == ']' then
-		self['ToolStr'] = Tool.Name
-	else
-		self['ToolStr'] = '[' .. Tool.Name .. ']'
-	end
+    self['Tool'] = Tool
+    if not Tool then
+        self['ToolName'] = ''
+    elseif Tool['Name']:sub(1, 1) == '[' and Tool['Name']:sub(-1) == ']' then
+        self['ToolName'] = Tool['Name']
+    else
+        self['ToolName'] = '[' .. Tool['Name'] .. ']'
+    end
 
-	return self['ToolStr']
+    return self['ToolName']
 end
 
-function ESP.Object:Hide(KeepHighlight)
-	if self['Ready'] and self['Vis'] then
-		self['Vis'] = false
-		self['Root'].Visible = false
-	end
+function PlayerObject:Hide(KeepHighlight)
+    if self['Ready'] and self['IsVisible'] then
+        self['IsVisible'] = false
+        self['Root']['Visible'] = false
+    end
 
-	for _, Key in Lazy do
-		if Key ~= 'HL' or not KeepHighlight then
-			self[Key]:Hide()
-		end
-	end
+    for _, Key in Lazy do
+        if Key ~= 'Highlighter' or not KeepHighlight then
+            self[Key]:Hide()
+        end
+    end
 end
 
-function ESP.Object:Render(Esp, Data)
-	self:Boot(Esp)
+function PlayerObject:Render(Esp, Data)
+    self:Boot(Esp)
 
-	local F, Root = Esp['F'], self['Root']
-	local X, Y = Data['X'], Data['Y']
-	local W, H = Data['W'], Data['H']
+    local Values, Root = Esp['Values'], self['Root']
+    local X, Y = Data['X'], Data['Y']
+    local W, H = Data['W'], Data['H']
 
-	Update(self, 'Vis', Root, 'Visible', true)
+    Update(self, 'IsVisible', Root, 'Visible', true)
 
-	if self['X'] ~= X or self['Y'] ~= Y then
-		self['X'] = X
-		self['Y'] = Y
-		Root.Position = Off(X, Y)
-	end
+    if self['X'] ~= X or self['Y'] ~= Y then
+        self['X'] = X
+        self['Y'] = Y
+        Root['Position'] = FromOffset(X, Y)
+    end
 
-	if self['W'] ~= W or self['H'] ~= H then
-		self['W'] = W
-		self['H'] = H
-		Root.Size = Off(W, H)
-	end
+    if self['W'] ~= W or self['H'] ~= H then
+        self['W'] = W
+        self['H'] = H
+        Root['Size'] = FromOffset(W, H)
+    end
 
-	self['Box']:Draw(Esp, F['Boxes'], Data)
-	self['Fill']:Draw(Esp, F['Fill'])
-	self['Text']:Draw(Esp, Data)
-	self['Health']:Draw(F['Healthbar'], Data['Health'], Data['HealthVal'], Esp['HCfg'], H - 2, Data['HealthDirect'])
-	self['Armor']:Draw(F['Armorbar'], 1, 100, Esp['ACfg'], W - 2)
-	self['Flag']:Draw(Esp, F['EspFlags'], Data)
-	self['Skel']:Draw(Esp, F['Skeletons'], Data)
-	self['HL']:Draw(Esp, F['Highlights'], Data['Char'], self['Hum'])
-	self['Head']:Draw(Esp, F['Head'], Data)
-	self['Trace']:Draw(Esp, F['Tracers'], Data)
-	self['Look']:Draw(Esp, F['Look'], Data)
+    self['Box']:Draw(Esp, Values['Boxes'], Data)
+    self['Fill']:Draw(Esp, Values['Fill'])
+    self['Text']:Draw(Esp, Data)
+    self['Health']:Draw(
+        Values['Healthbar'],
+        Data['Health'],
+        Data['HealthValue'],
+        Esp['HealthConfig'],
+        H - 2,
+        Data['HealthDirect']
+    )
+    self['Armor']:Draw(Values['Armorbar'], 1, 100, Esp['ArmorConfig'], W - 2)
+    self['Flag']:Draw(Esp, Values['EspFlags'], Data)
+    self['Skeleton']:Draw(Esp, Values['Skeletons'], Data)
+    self['Highlighter']:Draw(Esp, Values['Highlights'], Data['Char'], self['Hum'])
+    self['Head']:Draw(Esp, Values['Head'], Data)
+    self['Trace']:Draw(Esp, Values['Tracers'], Data)
+    self['Look']:Draw(Esp, Values['Look'], Data)
 end
 
-function ESP.Object:Kill()
-	for _, Key in Lazy do
-		self[Key]:Kill()
-	end
+function PlayerObject:Kill()
+    for _, Key in Lazy do
+        self[Key]:Kill()
+    end
 
-	if self['Ready'] then
-		for _, Key in Templated do
-			self[Key]:Kill()
-		end
-		self['Root']:Destroy()
-		self['Ready'] = false
-	end
+    if self['Ready'] then
+        for _, Key in Templated do
+            self[Key]:Kill()
+        end
+        self['Root']:Destroy()
+        self['Ready'] = false
+    end
 end
 
 -- // Per-frame data
-function ESP:Data(Obj)
-	local Char, Hum, Part = Obj:Refresh()
-	if not Char or not Hum or not Part or Hum.Health <= 0 then
-		return
-	end
+function ESP:Data(Object)
+    local Char, Humanoid, Part = Object:Refresh()
+    if not Char or not Humanoid or not Part or Humanoid['Health'] <= 0 then
+        return
+    end
 
-	local F = self['F']
-	local Where = Part.Position
-	local Dist = (Where - self['CamPos']).Magnitude
+    local Values = self['Values']
+    local Where = Part['Position']
+    local Distance = (Where - self['CameraPosition'])['Magnitude']
 
-	local Cap = F['MaxDistance'] or 0
-	if Cap > 0 and Dist > Cap then
-		return
-	end
+    local MaxDistance = Values['MaxDistance'] or 0
+    if MaxDistance > 0 and Distance > MaxDistance then
+        return
+    end
 
-	local Ragdoll = self:IsRagdolled(Hum, Char)
-	local Bx, By, Bw, Bh = self:Bounds(Obj, Char, Part, F['BoxDynamic'] or Ragdoll)
-	if not Bx then
-		return
-	end
+    local Ragdoll = self:IsRagdolled(Humanoid, Char)
+    local BoxX, BoxY, BoxW, BoxH = self:Bounds(Object, Char, Part, Values['BoxDynamic'] or Ragdoll)
+    if not BoxX then
+        return
+    end
 
-	local Data = Obj['Data']
-	Data['X'], Data['Y'], Data['W'], Data['H'] = Bx, By, Bw, Bh
-	Data['Char'] = Char
-	Data['Head'] = Obj['HeadPart']
-	Data['Name'] = Obj['Name']
-	Data['Display'] = Obj['Display']
-	Data['Both'] = Obj['Both']
-	Data['Dist'] = Floor(Dist + 0.5)
-	Data['Weapon'] = F['Weapon'] and Obj:Weapon(Char) or ''
+    local Data = Object['Data']
+    Data['X'], Data['Y'], Data['W'], Data['H'] = BoxX, BoxY, BoxW, BoxH
+    Data['Char'] = Char
+    Data['Head'] = Object['HeadPart']
+    Data['Name'] = Object['Name']
+    Data['Display'] = Object['Display']
+    Data['Both'] = Object['Both']
+    Data['Studs'] = Floor(Distance + 0.5)
+    Data['Weapon'] = Values['Weapon'] and Object:Weapon(Char) or ''
 
-	if F['Healthbar'] then
-		local MaxHp, Hp = Hum.MaxHealth, Hum.Health
-		Data['Health'] = MaxHp > 0 and Hp / MaxHp or 0
-		Data['HealthVal'] = Floor(Hp)
-	else
-		Data['Health'] = 0
-		Data['HealthVal'] = 0
-	end
+    if Values['Healthbar'] then
+        local MaxHealth, Health = Humanoid['MaxHealth'], Humanoid['Health']
+        Data['Health'] = MaxHealth > 0 and Health / MaxHealth or 0
+        Data['HealthValue'] = Floor(Health)
+    else
+        Data['Health'] = 0
+        Data['HealthValue'] = 0
+    end
 
-	if F['EspFlags'] then
-		local State = Hum:GetState()
-		local Falling = State == HS.Freefall or State == HS.FallingDown
-		local Jumping = State == HS.Jumping
-		local Climbing = State == HS.Climbing
-		local Swimming = State == HS.Swimming
-		local Seated = State == HS.Seated or Hum.Sit or Hum.SeatPart ~= nil
-		local Flying = State == HS.Flying
-		local Busy = Falling or Jumping or Climbing or Swimming or Seated or Ragdoll or Flying
+    if Values['EspFlags'] then
+        local State = Humanoid:GetState()
+        local Falling = State == StateType['Freefall'] or State == StateType['FallingDown']
+        local Jumping = State == StateType['Jumping']
+        local Climbing = State == StateType['Climbing']
+        local Swimming = State == StateType['Swimming']
+        local Seated = State == StateType['Seated'] or Humanoid['Sit'] or Humanoid['SeatPart'] ~= nil
+        local Flying = State == StateType['Flying']
+        local Busy = Falling or Jumping or Climbing or Swimming or Seated or Ragdoll or Flying
 
-		local Flags = Data['Flags']
-		Flags['Ragdoll'] = Ragdoll
-		Flags['Falling'] = Falling
-		Flags['Jumping'] = Jumping
-		Flags['Climbing'] = Climbing
-		Flags['Swimming'] = Swimming
-		Flags['Seated'] = Seated
-		Flags['Flying'] = Flying
-		Flags['Running'] = Hum.MoveDirection.Magnitude > 0.05 and not Busy
-	end
+        local Flags = Data['Flags']
+        Flags['Ragdoll'] = Ragdoll
+        Flags['Falling'] = Falling
+        Flags['Jumping'] = Jumping
+        Flags['Climbing'] = Climbing
+        Flags['Swimming'] = Swimming
+        Flags['Seated'] = Seated
+        Flags['Flying'] = Flying
+        Flags['Running'] = Humanoid['MoveDirection']['Magnitude'] > 0.05 and not Busy
+    end
 
-	return Data
+    return Data
 end
 
 function ESP:Pack()
-	local F = self['F']
-	for Key, Val in self['Flags'] do
-		F[Key] = Val
-	end
+    local Values = self['Values']
+    for Key, Value in self['Flags'] do
+        Values[Key] = Value
+    end
 
-	if self['ExtFlags'] then
-		for Key, Val in self['ExtFlags'] do
-			local Value = Unwrap(Val)
-			if Value ~= nil then
-				F[Key] = Value
-			end
-		end
-	end
+    if self['ExtFlags'] then
+        for Key, Value in self['ExtFlags'] do
+            local Unwrapped = Unwrap(Value)
+            if Unwrapped ~= nil then
+                Values[Key] = Unwrapped
+            end
+        end
+    end
 
-	local CamCF, Vp, Fov = self:View()
-	self['CamCF'] = CamCF
-	self['CamPos'] = CamCF.Position
-	self['CamLook'] = CamCF.LookVector
-	self['Now'] = Clock()
-	self['Vp'] = Vp
-	self['Px'] = Vp.Y / (2 * Tan(Rad(Fov) * 0.5))
+    local CameraCFrame, ViewSize, FieldOfView = self:View()
+    self['CameraCFrame'] = CameraCFrame
+    self['CameraPosition'] = CameraCFrame['Position']
+    self['CameraLook'] = CameraCFrame['LookVector']
+    self['Now'] = Clock()
+    self['ViewSize'] = ViewSize
+    self['PixelScale'] = ViewSize['Y'] / (2 * Tan(Rad(FieldOfView) * 0.5))
 
-	local Origin = F['TracerOrigin']
-	if Origin == 'Mouse' then
-		local Mouse = self:Mouse()
-		self['FromX'], self['FromY'] = Mouse.X, Mouse.Y
-	else
-		self['FromX'] = Vp.X * 0.5
-		self['FromY'] = Origin == 'Top' and 0 or Origin == 'Center' and Vp.Y * 0.5 or Vp.Y
-	end
+    local Origin = Values['TracerOrigin']
+    if Origin == 'Mouse' then
+        local Mouse = self:Mouse()
+        self['FromX'], self['FromY'] = Mouse['X'], Mouse['Y']
+    else
+        self['FromX'] = ViewSize['X'] * 0.5
+        self['FromY'] = Origin == 'Top' and 0 or Origin == 'Center' and ViewSize['Y'] * 0.5 or ViewSize['Y']
+    end
 
-	local Fill = self['FCfg']
-	local Type = F['FillType']
-	local Rot = F['FillRotation']
-	if not Rot and Type ~= 'Full' then
-		Rot = FillRot[F['FillHalf']] or FillRot['Top']
-	end
+    local Fill = self['FillConfig']
+    local Type = Values['FillType']
+    local Rotation = Values['FillRotation']
+    if not Rotation and Type ~= 'Full' then
+        Rotation = FillRot[Values['FillHalf']] or FillRot['Top']
+    end
 
-	Fill['Trans'] = F['FillTransparency']
-	Fill['Static'] = F['FillStatic']
-	Fill['Type'] = Type
-	Fill['Spin'] = F['FillSpin']
-	Fill['Rot'] = Fill['Spin'] and Floor(self['Now'] * F['FillSpinSpeed']) % 360 or Rot or FillRot['Bottom']
+    Fill['Trans'] = Values['FillTransparency']
+    Fill['Static'] = Values['FillStatic']
+    Fill['Type'] = Type
+    Fill['Spin'] = Values['FillSpin']
+    Fill['Rot'] = Fill['Spin'] and Floor(self['Now'] * Values['FillSpinSpeed']) % 360 or Rotation or FillRot['Bottom']
 
-	local Head = self['HeadCfg']
-	Head['Trans'] = F['HeadFillTransparency']
-	Head['Static'] = F['HeadFillStatic']
-	Head['Type'] = F['HeadFillType']
-	Head['Fill'] = F['HeadFill']
-	Head['Outline'] = F['HeadOutline']
-	Head['OutlineColor'] = F['HeadOutlineColor']
-	Head['Rot'] = F['HeadSpin'] and Floor(self['Now'] * F['HeadSpinSpeed']) % 360 or FillRot['Bottom']
+    local Head = self['HeadConfig']
+    Head['Trans'] = Values['HeadFillTransparency']
+    Head['Static'] = Values['HeadFillStatic']
+    Head['Type'] = Values['HeadFillType']
+    Head['Fill'] = Values['HeadFill']
+    Head['Outline'] = Values['HeadOutline']
+    Head['OutlineColor'] = Values['HeadOutlineColor']
+    Head['Rot'] = Values['HeadSpin'] and Floor(self['Now'] * Values['HeadSpinSpeed']) % 360 or FillRot['Bottom']
 
-	local Health = self['HCfg']
-	local High, Mid, Low = F['HealthHigh'], F['HealthMid'], F['HealthLow']
-	local Cols = Health['Colors']
+    local Health = self['HealthConfig']
+    local High, Mid, Low = Values['HealthHigh'], Values['HealthMid'], Values['HealthLow']
+    local Colors = Health['Colors']
 
-	if Cols[1] ~= High or Cols[2] ~= Mid or Cols[4] ~= Low then
-		Cols[1], Cols[2], Cols[3], Cols[4] = High, Mid, Rgb(255, 120, 0), Low
-		Health['Stamp'] += 1
-	end
+    if Colors[1] ~= High or Colors[2] ~= Mid or Colors[4] ~= Low then
+        Colors[1], Colors[2], Colors[3], Colors[4] = High, Mid, Rgb(255, 120, 0), Low
+        Health['Stamp'] += 1
+    end
 
-	Health['Text'] = F['HealthText']
-	Health['Dynamic'] = F['HealthTextDynamic']
+    Health['Text'] = Values['HealthText']
+    Health['Dynamic'] = Values['HealthTextDynamic']
 
-	local Armor = self['ACfg']
-	local ArmorCol = F['ArmorColor']
-	if Armor['Colors'][1] ~= ArmorCol then
-		Armor['Colors'][1], Armor['Colors'][2] = ArmorCol, ArmorCol
-		Armor['Stamp'] += 1
-	end
+    local Armor = self['ArmorConfig']
+    local ArmorCol = Values['ArmorColor']
+    if Armor['Colors'][1] ~= ArmorCol then
+        Armor['Colors'][1], Armor['Colors'][2] = ArmorCol, ArmorCol
+        Armor['Stamp'] += 1
+    end
 
-	Armor['Text'] = F['ArmorText']
-	Armor['TextCol'] = ArmorCol
+    Armor['Text'] = Values['ArmorText']
+    Armor['TextCol'] = ArmorCol
 
-	self:Resolve()
+    self:UpdateColors()
 end
 
-function ESP:Resolve()
-	local F, Head = self['F'], self['HeadCfg']
-	self['FCfg']['Col'] = F['FillColor']
-	Head['Col'] = F['HeadFillColor']
-	Head['Stroke'] = F['HeadColor']
-	self['HCfg']['TextCol'] = F['HealthTextColor']
+function ESP:UpdateColors()
+    local Values, Head = self['Values'], self['HeadConfig']
+    self['FillConfig']['Col'] = Values['FillColor']
+    Head['Col'] = Values['HeadFillColor']
+    Head['Stroke'] = Values['HeadColor']
+    self['HealthConfig']['TextCol'] = Values['HealthTextColor']
 end
 
-function ESP:Recolor(Col)
-	local F, Saved = self['F'], self['Saved']
-	for _, Key in self['TintKeys'] do
-		if Col then
-			Saved[Key], F[Key] = F[Key], Col
-		else
-			F[Key], Saved[Key] = Saved[Key], nil
-		end
-	end
-	self:Resolve()
+function ESP:Recolor(Color)
+    local Values, Saved = self['Values'], self['Saved']
+    for _, Key in self['TintKeys'] do
+        if Color then
+            Saved[Key], Values[Key] = Values[Key], Color
+        else
+            Values[Key], Saved[Key] = Saved[Key], nil
+        end
+    end
+    self:UpdateColors()
 end
 
 -- // Loop
 function ESP:Step()
-	Cam = Workspace.CurrentCamera
-	if not Cam then
-		return
-	end
+    Camera = Workspace['CurrentCamera']
+    if not Camera then
+        return
+    end
 
-	if not self:Raw('Enabled') then
-		if not self['Idle'] then
-			self['Idle'] = true
-			for _, Obj in self['Objects'] do
-				Obj:Hide()
-			end
-		end
-		return
-	end
+    if not self:Raw('Enabled') then
+        if not self['Idle'] then
+            self['Idle'] = true
+            for _, Object in self['Objects'] do
+                Object:Hide()
+            end
+        end
+        return
+    end
 
-	self['Idle'] = false
-	self:Boot()
-	self:Pack()
+    self['Idle'] = false
+    self:Boot()
+    self:Pack()
 
-	local F = self['F']
-	local HL = F['Highlights']
-	local Team = F['TeamCheck'] and Local.Team
-	local Menu = GetGenv().Library
-	local Shut = Menu and Menu.Window and Menu.Window.Open
-	local Tint = self['Tint']
-	local Keys = self['TintKeys']
+    local Values = self['Values']
+    local HighlightsOn = Values['Highlights']
+    local Team = Values['TeamCheck'] and LocalPlayer['Team']
+    local Menu = getgenv()['Library']
+    local MenuOpen = Menu and Menu['Window'] and Menu['Window']['Open']
+    local Tint = self['Tint']
+    local Keys = self['TintKeys']
 
-	for Plr, Obj in self['Objects'] do
-		if Team and Plr.Team == Team then
-			Obj:Hide()
-			continue
-		end
+    for Player, Object in self['Objects'] do
+        if Team and Player['Team'] == Team then
+            Object:Hide()
+            continue
+        end
 
-		local Col = Tint and Tint(Plr)
-		if Col == false then
-			Obj:Hide()
-			continue
-		end
+        local Color = Tint and Tint(Player)
+        if Color == false then
+            Object:Hide()
+            continue
+        end
 
-		Col = Keys and Col
-		if Col then
-			self:Recolor(Col)
-		end
+        Color = Keys and Color
+        if Color then
+            self:Recolor(Color)
+        end
 
-		local Data = self:Data(Obj)
-		if Data then
-			Obj:Render(self, Data)
-			if Shut then
-				Obj['Skel']:Hide()
-				Obj['Look']:Hide()
-				Obj['Trace']:Hide()
-			end
-		else
-			Obj:Hide(true)
-			Obj['HL']:Draw(self, HL, Obj['Char'], Obj['Hum'])
-		end
+        local Data = self:Data(Object)
+        if Data then
+            Object:Render(self, Data)
+            if MenuOpen then
+                Object['Skeleton']:Hide()
+                Object['Look']:Hide()
+                Object['Trace']:Hide()
+            end
+        else
+            Object:Hide(true)
+            Object['Highlighter']:Draw(self, HighlightsOn, Object['Char'], Object['Hum'])
+        end
 
-		if Col then
-			self:Recolor()
-		end
-	end
+        if Color then
+            self:Recolor()
+        end
+    end
 end
 
-function ESP:Add(Plr)
-	if Plr ~= Local and not self['Objects'][Plr] then
-		self['Objects'][Plr] = ESP.Object:New(Plr)
-	end
+function ESP:AddPlayer(Player)
+    if Player ~= LocalPlayer and not self['Objects'][Player] then
+        self['Objects'][Player] = PlayerObject:New(Player)
+    end
 end
 
-function ESP:Rem(Plr)
-	local Obj = self['Objects'][Plr]
-	if Obj then
-		Obj:Kill()
-		self['Objects'][Plr] = nil
-	end
+function ESP:RemovePlayer(Player)
+    local Object = self['Objects'][Player]
+    if Object then
+        Object:Kill()
+        self['Objects'][Player] = nil
+    end
 end
 
 function ESP:Boot()
-	if self['Gui'] then
-		return
-	end
+    if self['Gui'] then
+        return
+    end
 
-	self['Gui'] = Inst('ScreenGui', {
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		DisplayOrder = 1,
-		Parent = Hui,
-	})
+    self['Gui'] = Create('ScreenGui', {
+        ['ResetOnSpawn'] = false,
+        ['IgnoreGuiInset'] = true,
+        ['ZIndexBehavior'] = Enum['ZIndexBehavior']['Sibling'],
+        ['DisplayOrder'] = 1,
+        ['Parent'] = GuiParent,
+    })
 
-	self['Temp'], self['TempRefs'] = self:Build()
-	self['Temp'].Visible = false
-	self['Temp'].Parent = self['Gui']
+    self['Template'], self['TemplateRefs'] = self:Build()
+    self['Template']['Visible'] = false
+    self['Template']['Parent'] = self['Gui']
 end
 
 function ESP:Configs()
-	self['FCfg'] = {}
-	self['HeadCfg'] = {}
-	self['HCfg'] = { Colors = {}, Stops = { 0, 0.4, 0.7, 1 }, Stamp = 0 }
-	self['ACfg'] = { Colors = {}, Stamp = 0 }
+    self['FillConfig'] = {}
+    self['HeadConfig'] = {}
+    self['HealthConfig'] = { ['Colors'] = {}, ['Stops'] = { 0, 0.4, 0.7, 1 }, ['Stamp'] = 0 }
+    self['ArmorConfig'] = { ['Colors'] = {}, ['Stamp'] = 0 }
 end
 
 function ESP:Init(ExtFlags)
-	if ExtFlags then
-		self['ExtFlags'] = ExtFlags
-	end
+    if ExtFlags then
+        self['ExtFlags'] = ExtFlags
+    end
 
-	if self['Active'] then
-		return self
-	end
+    if self['Active'] then
+        return self
+    end
 
-	self['Active'] = true
-	self:Configs()
+    self['Active'] = true
+    self:Configs()
 
-	for _, Plr in Players:GetPlayers() do
-		self:Add(Plr)
-	end
+    for _, Player in Players:GetPlayers() do
+        self:AddPlayer(Player)
+    end
 
-	local Conns = self['Conns']
-	table.insert(Conns, Players.PlayerAdded:Connect(function(Plr)
-		self:Add(Plr)
-	end))
-	table.insert(Conns, Players.PlayerRemoving:Connect(function(Plr)
-		self:Rem(Plr)
-	end))
-	table.insert(Conns, Run.Heartbeat:Connect(function()
-		self:Step()
-	end))
+    local Connections = self['Connections']
+    table['insert'](
+        Connections,
+        Players['PlayerAdded']:Connect(function(Player)
+            self:AddPlayer(Player)
+        end)
+    )
+    table['insert'](
+        Connections,
+        Players['PlayerRemoving']:Connect(function(Player)
+            self:RemovePlayer(Player)
+        end)
+    )
+    table['insert'](
+        Connections,
+        RunService['Heartbeat']:Connect(function()
+            self:Step()
+        end)
+    )
 
-	return self
+    return self
 end
 
 function ESP:Unload()
-	for I = #self['Conns'], 1, -1 do
-		self['Conns'][I]:Disconnect()
-		self['Conns'][I] = nil
-	end
+    for I = #self['Connections'], 1, -1 do
+        self['Connections'][I]:Disconnect()
+        self['Connections'][I] = nil
+    end
 
-	for Plr in self['Objects'] do
-		self:Rem(Plr)
-	end
+    for Player in self['Objects'] do
+        self:RemovePlayer(Player)
+    end
 
-	if self['Gui'] then
-		self['Gui']:Destroy()
-		self['Gui'] = nil
-		self['Temp'] = nil
-		self['TempRefs'] = nil
-	end
+    if self['Gui'] then
+        self['Gui']:Destroy()
+        self['Gui'] = nil
+        self['Template'] = nil
+        self['TemplateRefs'] = nil
+    end
 
-	table.clear(self['F'])
-	table.clear(self['Saved'])
-	self['Tint'] = nil
-	self['TintKeys'] = nil
-	self['Active'] = false
+    table['clear'](self['Values'])
+    table['clear'](self['Saved'])
+    self['Tint'] = nil
+    self['TintKeys'] = nil
+    self['Active'] = false
 end
 
 -- // Menu preview
 local FakeHighlight = Class()
 
 function FakeHighlight:Hide()
-	local Tinted = self['Tinted']
-	if not Tinted then
-		return
-	end
+    local Tinted = self['Tinted']
+    if not Tinted then
+        return
+    end
 
-	for Part, Original in Tinted do
-		Part.Color = Original
-	end
+    for Part, Original in Tinted do
+        Part['Color'] = Original
+    end
 
-	self['Tinted'] = nil
-	self['Char'] = nil
+    self['Tinted'] = nil
+    self['Char'] = nil
 end
 
-FakeHighlight.Kill = FakeHighlight.Hide
+FakeHighlight['Kill'] = FakeHighlight['Hide']
 
 function FakeHighlight:Draw(Esp, On, Char)
-	if not On or not Char then
-		self:Hide()
-		return
-	end
+    if not On or not Char then
+        self:Hide()
+        return
+    end
 
-	local F = Esp['F']
-	local Fill = F['HighlightFill']
-	local Mix = 1 - F['HighlightFillTransparency']
-	if self['Char'] == Char and self['Fill'] == Fill and self['Mix'] == Mix then
-		return
-	end
+    local Values = Esp['Values']
+    local Fill = Values['HighlightFill']
+    local Mix = 1 - Values['HighlightFillTransparency']
+    if self['Char'] == Char and self['Fill'] == Fill and self['Mix'] == Mix then
+        return
+    end
 
-	self:Hide()
-	self['Char'], self['Fill'], self['Mix'] = Char, Fill, Mix
-	self['Tinted'] = {}
+    self:Hide()
+    self['Char'], self['Fill'], self['Mix'] = Char, Fill, Mix
+    self['Tinted'] = {}
 
-	for _, Part in Char:GetDescendants() do
-		if Part:IsA('BasePart') then
-			self['Tinted'][Part] = Part.Color
-			Part.Color = Part.Color:Lerp(Fill, Mix)
-		end
-	end
+    for _, Part in Char:GetDescendants() do
+        if Part:IsA('BasePart') then
+            self['Tinted'][Part] = Part['Color']
+            Part['Color'] = Part['Color']:Lerp(Fill, Mix)
+        end
+    end
 end
 
-local Preview = setmetatable({ HL = FakeHighlight }, { __index = ESP })
-Preview.__index = Preview
+local Preview = setmetatable({ ['Highlighter'] = FakeHighlight }, { ['__index'] = ESP })
+Preview['__index'] = Preview
 
 function ESP:CreatePreview(Viewport)
-	local Overlay = Inst('Frame', {
-		Parent = Viewport,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		Size = Pos(1, 0, 1, 0),
-	})
+    local Overlay = Create('Frame', {
+        ['Parent'] = Viewport,
+        ['BackgroundTransparency'] = 1,
+        ['BorderSizePixel'] = 0,
+        ['ClipsDescendants'] = true,
+        ['Size'] = Dim2(1, 0, 1, 0),
+    })
 
-	local Self = setmetatable({ Viewport = Viewport, Gui = Overlay, LineParent = Overlay, F = {}, Saved = {} }, Preview)
-	Self:Configs()
-	Self['Temp'], Self['TempRefs'] = Self:Build()
-	return Self
+    local Self = setmetatable(
+        { ['Viewport'] = Viewport, ['Gui'] = Overlay, ['LineParent'] = Overlay, ['Values'] = {}, ['Saved'] = {} },
+        Preview
+    )
+    Self:Configs()
+    Self['Template'], Self['TemplateRefs'] = Self:Build()
+    return Self
 end
 
 function Preview:View()
-	local Camera = self['Camera']
-	return Camera.CFrame, self['Viewport'].AbsoluteSize, Camera.FieldOfView
+    local Camera = self['Camera']
+    return Camera['CFrame'], self['Viewport']['AbsoluteSize'], Camera['FieldOfView']
 end
 
 function Preview:Mouse()
-	local Mouse = Input:GetMouseLocation() - self['Viewport'].AbsolutePosition
-	local Gui = self['Viewport']:FindFirstAncestorOfClass('ScreenGui')
-	if Gui and not Gui.IgnoreGuiInset then
-		local Inset = Services['GuiService']:GetGuiInset()
-		Mouse -= Inset
-	end
-	return Mouse
+    local Mouse = UserInputService:GetMouseLocation() - self['Viewport']['AbsolutePosition']
+    local Gui = self['Viewport']:FindFirstAncestorOfClass('ScreenGui')
+    if Gui and not Gui['IgnoreGuiInset'] then
+        local Inset = Services['GuiService']:GetGuiInset()
+        Mouse -= Inset
+    end
+    return Mouse
 end
 
 function Preview:Project(World)
-	local Rel = self['CamCF']:PointToObjectSpace(World)
-	local Depth = -Rel.Z
-	local Vp = self['Vp']
-	local X = Vp.X * 0.5 + Rel.X / Depth * self['Px']
-	local Y = Vp.Y * 0.5 - Rel.Y / Depth * self['Px']
-	return X, Y, Depth > 0 and X >= 0 and Y >= 0 and X <= Vp.X and Y <= Vp.Y, Depth
+    local Relative = self['CameraCFrame']:PointToObjectSpace(World)
+    local Depth = -Relative['Z']
+    local ViewSize = self['ViewSize']
+    local X = ViewSize['X'] * 0.5 + Relative['X'] / Depth * self['PixelScale']
+    local Y = ViewSize['Y'] * 0.5 - Relative['Y'] / Depth * self['PixelScale']
+    return X, Y, Depth > 0 and X >= 0 and Y >= 0 and X <= ViewSize['X'] and Y <= ViewSize['Y'], Depth
 end
 
-function Preview:Data(Obj)
-	local Data = ESP.Data(self, Obj)
-	if not Data then
-		return Data
-	end
+function Preview:Data(Object)
+    local Data = ESP['Data'](self, Object)
+    if not Data then
+        return Data
+    end
 
-	local Animated = self['F']['Healthbar'] and self['F']['HealthText']
-	Data['HealthDirect'] = Animated
-	if Animated then
-		local Pct = Abs(self['Now'] % 2 - 1)
-		Data['Health'] = Pct
-		Data['HealthVal'] = Floor(Pct * 100)
-	end
+    local Animated = self['Values']['Healthbar'] and self['Values']['HealthText']
+    Data['HealthDirect'] = Animated
+    if Animated then
+        local Percent = Abs(self['Now'] % 2 - 1)
+        Data['Health'] = Percent
+        Data['HealthValue'] = Floor(Percent * 100)
+    end
 
-	if not self['F']['EspFlags'] then
-		return Data
-	end
+    if not self['Values']['EspFlags'] then
+        return Data
+    end
 
-	for _, Name in FlagOrder do
-		if Data['Flags'][Name] then
-			return Data
-		end
-	end
+    for _, Name in FlagOrder do
+        if Data['Flags'][Name] then
+            return Data
+        end
+    end
 
-	Data['Flags']['Running'] = true
-	return Data
+    Data['Flags']['Running'] = true
+    return Data
 end
 
 function Preview:SetModel(Model, Camera)
-	if self['Target'] then
-		self['Target']:Kill()
-		self['Target'] = nil
-	end
+    if self['Target'] then
+        self['Target']:Kill()
+        self['Target'] = nil
+    end
 
-	self['Camera'] = Camera
-	if Model and Camera then
-		self['Target'] = ESP.Object:New({ Name = Local.Name, DisplayName = Local.DisplayName, Character = Model }, self)
-	end
+    self['Camera'] = Camera
+    if Model and Camera then
+        self['Target'] = PlayerObject:New(
+            { ['Name'] = LocalPlayer['Name'], ['DisplayName'] = LocalPlayer['DisplayName'], ['Character'] = Model },
+            self
+        )
+    end
 end
 
 function Preview:Step()
-	local Target = self['Target']
-	if not Target then
-		return
-	end
+    local Target = self['Target']
+    if not Target then
+        return
+    end
 
-	self:Pack()
+    self:Pack()
 
-	local Data = self:Data(Target)
-	if Data then
-		Target:Render(self, Data)
-	else
-		Target:Hide()
-	end
+    local Data = self:Data(Target)
+    if Data then
+        Target:Render(self, Data)
+    else
+        Target:Hide()
+    end
 end
 
 function Preview:Destroy()
-	self:SetModel(nil)
-	self['Gui']:Destroy()
+    self:SetModel(nil)
+    self['Gui']:Destroy()
 end
 
 ESP:Init()
