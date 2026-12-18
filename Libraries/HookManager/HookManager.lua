@@ -1,16 +1,16 @@
 -- // Variables
 local HookLibrary = {}
 
-HookLibrary.Hooks = {}
+HookLibrary['Hooks'] = {}
 
 local UnpackLimit = 200
 
 -- // Helpers
 local function HasOTH()
     return type(oth) == 'table'
-    and type(oth.hook) == 'function'
-    and type(oth.unhook) == 'function'
-    and type(oth.get_root_callback) == 'function'
+        and type(oth['hook']) == 'function'
+        and type(oth['unhook']) == 'function'
+        and type(oth['get_root_callback']) == 'function'
 end
 
 local function HasRestoreFunction()
@@ -33,24 +33,24 @@ end
 
 local function Unpack(Packed, Start, Stop)
     Start = Start or 1
-    Stop = Stop or Packed.n or #Packed
+    Stop = Stop or Packed['n'] or #Packed
 
     if Start > Stop then
         return
     end
 
     if Stop - Start < UnpackLimit then
-        return table.unpack(Packed, Start, Stop)
+        return table['unpack'](Packed, Start, Stop)
     end
 
     local Mid = Start + UnpackLimit - 1
-    return table.unpack(Packed, Start, Mid), Unpack(Packed, Mid + 1, Stop)
+    return table['unpack'](Packed, Start, Mid), Unpack(Packed, Mid + 1, Stop)
 end
 
-HookLibrary.Unpack = Unpack
+HookLibrary['Unpack'] = Unpack
 
 local function HookTarget(self, Target, Handler)
-    if self.Hooks[Target] then
+    if self['Hooks'][Target] then
         return false
     end
 
@@ -59,21 +59,21 @@ local function HookTarget(self, Target, Handler)
 
     local function CallRoot(...)
         if UseOTH then
-            return oth.get_root_callback()(...)
+            return oth['get_root_callback']()(...)
         end
 
         return RootFunction(...)
     end
 
     local function RawClosure(...)
-        local Hook = self.Hooks[Target]
-        local Args = table.pack(...)
+        local Hook = self['Hooks'][Target]
+        local Args = table['pack'](...)
 
-        if not Hook or not Hook.Enabled then
+        if not Hook or not Hook['Enabled'] then
             return CallRoot(Unpack(Args))
         end
 
-        local Success, Value, Force = pcall(Handler, Args.n, CallRoot, Unpack(Args))
+        local Success, Value, Force = pcall(Handler, Args['n'], CallRoot, Unpack(Args))
 
         if Success and Force then
             return Value
@@ -87,7 +87,7 @@ local function HookTarget(self, Target, Handler)
     if HasOTH() and iscclosure(Target) then
         UseOTH = true
 
-        local HookSuccess = pcall(oth.hook, Target, HookedClosure)
+        local HookSuccess = pcall(oth['hook'], Target, HookedClosure)
         if not HookSuccess then
             UseOTH = false
         end
@@ -97,13 +97,13 @@ local function HookTarget(self, Target, Handler)
         RootFunction = hookfunction(Target, HookedClosure)
     end
 
-    self.Hooks[Target] = {
-        Original = CallRoot,
-        Restore = RootFunction,
-        Callback = HookedClosure,
-        Target = Target,
-        UseOTH = UseOTH,
-        Enabled = true,
+    self['Hooks'][Target] = {
+        ['Original'] = CallRoot,
+        ['Restore'] = RootFunction,
+        ['Callback'] = HookedClosure,
+        ['Target'] = Target,
+        ['UseOTH'] = UseOTH,
+        ['Enabled'] = true,
     }
 
     return true
@@ -123,7 +123,7 @@ function HookLibrary:Hook(Name, Handler)
         return false
     end
 
-    if self.Hooks[Name] then
+    if self['Hooks'][Name] then
         return false
     end
 
@@ -133,21 +133,21 @@ function HookLibrary:Hook(Name, Handler)
 
     local function CallRoot(...)
         if UseOTH then
-            return oth.get_root_callback()(...)
+            return oth['get_root_callback']()(...)
         end
 
         return RootFunction(...)
     end
 
     local function RawClosure(...)
-        local Hook = self.Hooks[Name]
-        local Args = table.pack(...)
+        local Hook = self['Hooks'][Name]
+        local Args = table['pack'](...)
 
-        if not Hook or not Hook.Enabled then
+        if not Hook or not Hook['Enabled'] then
             return CallRoot(Unpack(Args))
         end
 
-        local Success, Value, Force = pcall(Handler, Args.n, CallRoot, Unpack(Args))
+        local Success, Value, Force = pcall(Handler, Args['n'], CallRoot, Unpack(Args))
 
         if Success and Force then
             return Value
@@ -164,7 +164,7 @@ function HookLibrary:Hook(Name, Handler)
         if type(Target) == 'function' and iscclosure(Target) then
             UseOTH = true
 
-            local HookSuccess = pcall(oth.hook, Target, HookedClosure)
+            local HookSuccess = pcall(oth['hook'], Target, HookedClosure)
             if not HookSuccess then
                 UseOTH = false
                 Target = nil
@@ -177,13 +177,13 @@ function HookLibrary:Hook(Name, Handler)
         RootFunction = hookmetamethod(game, Name, HookedClosure)
     end
 
-    self.Hooks[Name] = {
-        Original = CallRoot,
-        Restore = RootFunction,
-        Callback = HookedClosure,
-        Target = Target,
-        UseOTH = UseOTH,
-        Enabled = true,
+    self['Hooks'][Name] = {
+        ['Original'] = CallRoot,
+        ['Restore'] = RootFunction,
+        ['Callback'] = HookedClosure,
+        ['Target'] = Target,
+        ['UseOTH'] = UseOTH,
+        ['Enabled'] = true,
     }
 
     return true
@@ -203,7 +203,7 @@ end
 
 -- // Management
 function HookLibrary:IsHooked(Name)
-    return self.Hooks[Name] ~= nil
+    return self['Hooks'][Name] ~= nil
 end
 
 function HookLibrary:SetEnabled(Name, State)
@@ -211,39 +211,39 @@ function HookLibrary:SetEnabled(Name, State)
         return false
     end
 
-    local Hook = self.Hooks[Name]
+    local Hook = self['Hooks'][Name]
 
     if not Hook then
         return false
     end
 
-    Hook.Enabled = State
+    Hook['Enabled'] = State
     return true
 end
 
 function HookLibrary:GetOriginal(Name)
-    local Hook = self.Hooks[Name]
-    return Hook and Hook.Original
+    local Hook = self['Hooks'][Name]
+    return Hook and Hook['Original']
 end
 
 function HookLibrary:Unhook(Name)
-    local Hook = self.Hooks[Name]
+    local Hook = self['Hooks'][Name]
 
     if not Hook then
         return false
     end
 
-    if Hook.UseOTH then
-        pcall(oth.unhook, Hook.Target)
+    if Hook['UseOTH'] then
+        pcall(oth['unhook'], Hook['Target'])
     elseif HasRestoreFunction() then
-        pcall(restorefunction, Hook.Target)
-    elseif type(Name) == 'string' and Hook.Restore then
-        pcall(hookmetamethod, game, Name, Hook.Restore)
-    elseif Hook.Target and Hook.Restore then
-        pcall(hookfunction, Hook.Target, Hook.Restore)
+        pcall(restorefunction, Hook['Target'])
+    elseif type(Name) == 'string' and Hook['Restore'] then
+        pcall(hookmetamethod, game, Name, Hook['Restore'])
+    elseif Hook['Target'] and Hook['Restore'] then
+        pcall(hookfunction, Hook['Target'], Hook['Restore'])
     end
 
-    self.Hooks[Name] = nil
+    self['Hooks'][Name] = nil
 
     return true
 end
@@ -259,7 +259,7 @@ end
 function HookLibrary:ClearHooks()
     local Names = {}
 
-    for Name in pairs(self.Hooks) do
+    for Name in pairs(self['Hooks']) do
         Names[#Names + 1] = Name
     end
 
@@ -268,4 +268,4 @@ function HookLibrary:ClearHooks()
     end
 end
 
-return HookLibrary 
+return HookLibrary
