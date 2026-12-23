@@ -32,9 +32,3 @@ On executors without `cloneref`, the library falls back to the real reference. C
 | `Services.Name` | `Instance` | Metatable sugar for `Services:Get('Name')` |
 | `:Get(Name)` | `Instance` | Returns the cached service for `Name`, resolving and cloning it on first access |
 | `:Clear()` | nothing | Wipes the cache. The next access resolves fresh |
-
-### Things to watch out for
-
-- **The service still gets loaded.** `cloneref` hides the reference you hold, not the fact that `GetService` was called. A scanner that itself calls `GetService` and compares by reference will mismatch yours, but it loads the service for its own process in the process.
-- **Reference-equality against a raw `game:GetService` call fails.** If something in your own code does `svc == game:GetService('Players')`, that now returns `false` because `svc` is a clone. Compare by `:IsA()` or by name if you need to.
-- **One cache for the module.** Every script that loads the library shares its own cache (loadstring returns a fresh table each time). If you want two scripts to share the same clone, pass the module around, don't reload it.
