@@ -432,12 +432,12 @@ local function LoadFont()
         return Font['new'](Shared)
     end
 
-    local Folder = 'Prefire/Fonts'
+    local Folder = 'Esp/Fonts'
     local SourcePath = Folder .. '/fs Tahoma Bold 8px.ttf'
     local TtfPath = Folder .. '/fs Tahoma Bold 8px Snapped.ttf'
     local JsonPath = Folder .. '/fs Tahoma Bold 8px Snapped.json'
 
-    for _, Path in { 'Prefire', Folder } do
+    for _, Path in { 'Esp', Folder } do
         if not isfolder(Path) then
             makefolder(Path)
         end
