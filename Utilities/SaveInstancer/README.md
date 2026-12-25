@@ -17,7 +17,7 @@ Starts on its own. Waits for the game to load, takes a full snapshot, then keeps
 - **Scripts with client RunContext** — when `ClientScripts` is on (default).
 - **Core services** (`CoreGui`, `CorePackages`, `RobloxReplicatedStorage`) are skipped unless `Core` is on.
 
-Each file is written to a folder tree that mirrors its path in the DataModel, named `<ScriptName>.<kind>.<hash>.<id>.lua`. The hash comes from `getscripthash` and the id from `GetDebugId`, so two scripts with the same name don't collide.
+Each file is written to a folder tree that mirrors its path in the DataModel, named after the script exactly as it is in game, like `MainClient.lua`. The source is prefixed with a comment header holding the full path, the class name, the `getscripthash` and the place version. Roblox lets siblings share a name, so a second `MainClient` under the same parent is written as `MainClient (2).lua`.
 
 ### Summary
 

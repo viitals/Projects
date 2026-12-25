@@ -28,8 +28,8 @@ Env['SaveInstancer'] = {
         ['Busy'] = setmetatable({}, { ['__mode'] = 'k' }),
         ['Saved'] = setmetatable({}, { ['__mode'] = 'k' }),
         ['Retry'] = setmetatable({}, { ['__mode'] = 'k' }),
-        ['Ids'] = setmetatable({}, { ['__mode'] = 'k' }),
-        ['NextId'] = 0,
+        ['PathOf'] = setmetatable({}, { ['__mode'] = 'k' }),
+        ['UsedPaths'] = {},
         ['Connection'] = nil,
     },
 }
@@ -161,36 +161,23 @@ local function IsCore(Item)
         or Path:match('^RobloxReplicatedStorage%.') ~= nil
 end
 
--- // Identity
+-- // Hash
 local function Fingerprint(Item)
     if type(getscripthash) == 'function' then
         local Ok, Value = pcall(getscripthash, Item)
-        if Ok and type(Value) == 'string' then
-            Value = Value:gsub('[^%w]', '')
-            if Value ~= '' then
-                return Value:sub(1, 16)
-            end
+        if Ok and type(Value) == 'string' and Value ~= '' then
+            return Value
         end
     end
-    State['NextId'] = State['NextId'] + 1
-    return ('nohash%06d'):format(State['NextId'])
-end
-
-local function Identity(Item)
-    if State['Ids'][Item] then
-        return State['Ids'][Item]
-    end
-    local Ok, Value = pcall(Item['GetDebugId'], Item, 8)
-    if not Ok or type(Value) ~= 'string' or Value == '' then
-        State['NextId'] = State['NextId'] + 1
-        Value = ('id%06d'):format(State['NextId'])
-    end
-    State['Ids'][Item] = SafeName(Value)
-    return State['Ids'][Item]
+    return nil
 end
 
 -- // Output path
-local function Target(Item, Hash)
+local function Target(Item)
+    if State['PathOf'][Item] then
+        return State['PathOf'][Item]
+    end
+
     local Parts = {}
     local Parent = Item['Parent']
     local Rooted = false
@@ -214,14 +201,28 @@ local function Target(Item, Hash)
     local Folder = Scripts .. '/' .. table['concat'](Parts, '/')
     MakeFolders(Folder)
 
-    local Kind = 'client'
-    if Item:IsA('LocalScript') then
-        Kind = 'local'
-    elseif Item:IsA('ModuleScript') then
-        Kind = 'module'
+    local Base = Folder .. '/' .. SafeName(Item['Name'])
+    local Path = Base .. '.lua'
+    local Count = 1
+    while State['UsedPaths'][Path:lower()] do
+        Count = Count + 1
+        Path = Base .. ' (' .. Count .. ').lua'
     end
 
-    return ('%s/%s.%s.%s.%s.lua'):format(Folder, SafeName(Item['Name']), Kind, Hash, Identity(Item))
+    State['UsedPaths'][Path:lower()] = true
+    State['PathOf'][Item] = Path
+    return Path
+end
+
+-- // Header
+local function Header(Item, Hash)
+    local Lines = {
+        '-- ' .. FullName(Item),
+        '-- ClassName: ' .. tostring(Item['ClassName']),
+        '-- ScriptHash: ' .. (Hash or 'unavailable'),
+        '-- PlaceVersion: ' .. tostring(game['PlaceVersion']),
+    }
+    return table['concat'](Lines, '\n') .. '\n\n'
 end
 
 -- // Queue
@@ -329,11 +330,11 @@ local function Save(Entry)
         return
     end
 
-    local Path = Target(Item, Entry['Hash'])
+    local Path = Target(Item)
     local Ok, Source = pcall(decompile, Item)
 
     if Ok and type(Source) == 'string' and Source ~= '' then
-        local Wrote = pcall(writefile, Path, Source)
+        local Wrote = pcall(writefile, Path, Header(Item, Entry['Hash']) .. Source)
         if Wrote then
             State['Saved'][Item] = true
             State['Retry'][Item] = nil
