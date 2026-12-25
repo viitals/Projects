@@ -28,7 +28,8 @@ Env['SaveInstancer'] = {
         ['Busy'] = setmetatable({}, { ['__mode'] = 'k' }),
         ['Saved'] = setmetatable({}, { ['__mode'] = 'k' }),
         ['Retry'] = setmetatable({}, { ['__mode'] = 'k' }),
-        ['PathOf'] = setmetatable({}, { ['__mode'] = 'k' }),
+        ['PathById'] = {},
+        ['PathOf'] = {},
         ['UsedPaths'] = {},
         ['Connection'] = nil,
     },
@@ -174,6 +175,12 @@ end
 
 -- // Output path
 local function Target(Item)
+    local Ok, Id = pcall(Item['GetDebugId'], Item, 16)
+    Id = (Ok and type(Id) == 'string' and Id ~= '') and Id or nil
+
+    if Id and State['PathById'][Id] then
+        return State['PathById'][Id]
+    end
     if State['PathOf'][Item] then
         return State['PathOf'][Item]
     end
@@ -210,7 +217,11 @@ local function Target(Item)
     end
 
     State['UsedPaths'][Path:lower()] = true
-    State['PathOf'][Item] = Path
+    if Id then
+        State['PathById'][Id] = Path
+    else
+        State['PathOf'][Item] = Path
+    end
     return Path
 end
 
