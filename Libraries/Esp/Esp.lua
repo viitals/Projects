@@ -1323,26 +1323,14 @@ end
 local HeadComponent = Class()
 ESP['Head'] = HeadComponent
 
-local RingSides = 16
-local RingPoints = {}
-for I = 1, RingSides do
-    local Angle = (I - 0.5) / RingSides * math['pi'] * 2
-    RingPoints[I] = Vec2(math['sin'](Angle), math['cos'](Angle))
-end
-
 local function HeadScale(Part)
     local Mesh = Part:FindFirstChildOfClass('SpecialMesh')
     return Mesh and Mesh['MeshType'] == Enum['MeshType']['Head'] and Mesh['Scale']['Y'] or 1
 end
 
-function HeadComponent:Boot(Gui, LineParent)
+function HeadComponent:Boot(Gui)
     if self['Root'] then
         return
-    end
-
-    self['Ring'] = table['create'](RingSides)
-    for I = 1, RingSides do
-        self['Ring'][I] = NewPair(LineParent)
     end
 
     local Root = Create('Frame', {
@@ -1352,6 +1340,18 @@ function HeadComponent:Boot(Gui, LineParent)
         ['BorderSizePixel'] = 0,
         ['Size'] = FromOffset(50, 50),
         ['Visible'] = false,
+    })
+    Create('UICorner', { ['Parent'] = Root, ['CornerRadius'] = UDim['new'](1, 0) })
+
+    self['Stroke'] = Create('UIStroke', { ['Parent'] = Root, ['Color'] = White, ['Thickness'] = 1.5 })
+    self['Outline'] = Create('UIStroke', {
+        ['Parent'] = Root,
+        ['ApplyStrokeMode'] = BorderMode,
+        ['BorderOffset'] = UDim['new'](0, -1),
+        ['BorderStrokePosition'] = Enum['BorderStrokePosition']['Outer'],
+        ['Color'] = Black,
+        ['Thickness'] = 3.5,
+        ['ZIndex'] = 0,
     })
 
     self['Inner'] = Create(
@@ -1376,41 +1376,10 @@ function HeadComponent:Hide()
     if self['IsVisible'] then
         self['IsVisible'] = false
         self['Root']['Visible'] = false
-        self:HideRing()
-    end
-end
-
-function HeadComponent:HideRing()
-    for _, Pair in self['Ring'] do
-        HidePair(Pair)
-    end
-end
-
-function HeadComponent:DrawRing(X, Y, Radius, Color, Config)
-    for I, Pair in self['Ring'] do
-        local From, To = RingPoints[I], RingPoints[I % RingSides + 1]
-        if Abs(To['Y']) > Abs(From['Y']) then
-            From, To = To, From
-        end
-
-        DrawPair(
-            Pair,
-            X + Floor(From['X'] * Radius + 0.5),
-            Y + Floor(From['Y'] * Radius + 0.5),
-            X + Floor(To['X'] * Radius + 0.5),
-            Y + Floor(To['Y'] * Radius + 0.5),
-            Color,
-            1,
-            Config['Outline'],
-            Config['OutlineColor']
-        )
     end
 end
 
 function HeadComponent:Kill()
-    for _, Pair in self['Ring'] or {} do
-        KillPair(Pair)
-    end
     Base['Kill'](self)
     table['clear'](self)
     self['Items'] = {}
@@ -1431,7 +1400,7 @@ function HeadComponent:Draw(Esp, On, Data)
         return
     end
 
-    self:Boot(Esp['Gui'], Esp['LineParent'])
+    self:Boot(Esp['Gui'])
 
     if self['Part'] ~= Part then
         self['Part'] = Part
@@ -1457,11 +1426,17 @@ function HeadComponent:Draw(Esp, On, Data)
         Root['Size'] = FromOffset(Diameter, Diameter)
     end
 
-    if Config['Stroke'] then
-        Data['Ring'] = Radius
-        self:DrawRing(X, Y, Radius, Config['Stroke'], Config)
-    else
-        self:HideRing()
+    local Ring = Config['Stroke']
+    local Outlined = Ring and Config['Outline'] and true or false
+    Data['Ring'] = Ring and Radius
+    Set(self['Stroke'], 'Enabled', Ring and true or false)
+    Set(self['Outline'], 'Enabled', Outlined)
+
+    if Ring then
+        Update(self, 'Line', self['Stroke'], 'Color', Ring)
+    end
+    if Outlined then
+        Update(self, 'OutCol', self['Outline'], 'Color', Config['OutlineColor'])
     end
 
     Paint(self['Inner'], self['Grad'], Config['Fill'], Config, self)
@@ -2074,7 +2049,7 @@ function PlayerObject:Render(Esp, Data, MenuOpen)
     )
     self['Armor']:Draw(Values['Armorbar'], 1, 100, Esp['ArmorConfig'], W - 2)
     self['Flag']:Draw(Esp, Values['EspFlags'], Data)
-    self['Head']:Draw(Esp, Values['Head'] and not MenuOpen, Data)
+    self['Head']:Draw(Esp, Values['Head'], Data)
     self['Skeleton']:Draw(Esp, Values['Skeletons'] and not MenuOpen, Data)
     self['Highlighter']:Draw(Esp, Values['Highlights'], Data['Char'], self['Hum'])
     self['Trace']:Draw(Esp, Values['Tracers'] and not MenuOpen, Data)
