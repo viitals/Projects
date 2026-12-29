@@ -40,7 +40,7 @@ ESP.Flags['Skeletons'] = true
 | Distance | `Distance` | How far away they are, in studs |
 | Weapon | `Weapon` | The name of the tool they're holding, like `[Sword]` |
 | State flags | `EspFlags` | Tags like Running, Jumping, Falling, Climbing, Swimming, Seated, Flying and Ragdoll |
-| Skeletons | `Skeletons` | Bone lines for R15 and R6, joined at the real joints |
+| Skeletons | `Skeletons` | Bone lines that follow the real joints on R15 and R6, at any rig scale |
 | Head | `Head` | A circle on the head, with an optional fill |
 | Highlights | `Highlights` | A Roblox Highlight on their character |
 | Tracers | `Tracers` | A line from the screen to the player |
