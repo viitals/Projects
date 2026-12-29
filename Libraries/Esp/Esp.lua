@@ -214,87 +214,103 @@ local BoxVerts = {
 }
 
 -- // Finobe's skeleton system | https://github.com/i77lhm
-local Motors = {}
-for _, Pair in
-    {
-        { 'Head', 'Neck' },
-        { 'UpperTorso', 'Waist' },
-        { 'LeftUpperArm', 'LeftShoulder' },
-        { 'LeftLowerArm', 'LeftElbow' },
-        { 'LeftHand', 'LeftWrist' },
-        { 'RightUpperArm', 'RightShoulder' },
-        { 'RightLowerArm', 'RightElbow' },
-        { 'RightHand', 'RightWrist' },
-        { 'LeftUpperLeg', 'LeftHip' },
-        { 'LeftLowerLeg', 'LeftKnee' },
-        { 'LeftFoot', 'LeftAnkle' },
-        { 'RightUpperLeg', 'RightHip' },
-        { 'RightLowerLeg', 'RightKnee' },
-        { 'RightFoot', 'RightAnkle' },
-    }
-do
-    Motors[Pair[2]] = Pair
-end
+local Centre = Vec3(0, 0, 0)
+local Shoulder = Vec3(0.5, 1, 0.5)
+local Toe = Vec3(0, -0.25, -0.45)
 
-local Bones = {
+local Rigs = {
     ['R15'] = {
-        { 'Head', Motors['Neck'] },
-        { Motors['Neck'], Motors['Waist'] },
-        { Motors['Neck'], Motors['LeftShoulder'] },
-        { Motors['LeftShoulder'], Motors['LeftElbow'] },
-        { Motors['LeftElbow'], Motors['LeftWrist'] },
-        { Motors['Neck'], Motors['RightShoulder'] },
-        { Motors['RightShoulder'], Motors['RightElbow'] },
-        { Motors['RightElbow'], Motors['RightWrist'] },
-        { Motors['Waist'], Motors['LeftHip'] },
-        { Motors['LeftHip'], Motors['LeftKnee'] },
-        { Motors['LeftKnee'], Motors['LeftAnkle'] },
-        { Motors['Waist'], Motors['RightHip'] },
-        { Motors['RightHip'], Motors['RightKnee'] },
-        { Motors['RightKnee'], Motors['RightAnkle'] },
+        ['Nodes'] = {
+            { 'Head', Centre },
+            { 'Head', 'Neck' },
+            { 'UpperTorso', 'Waist' },
+            { 'LowerTorso', Centre },
+            { 'LeftUpperArm', 'LeftShoulder', Shoulder },
+            { 'LeftLowerArm', 'LeftElbow' },
+            { 'LeftHand', Centre },
+            { 'RightUpperArm', 'RightShoulder', Shoulder },
+            { 'RightLowerArm', 'RightElbow' },
+            { 'RightHand', Centre },
+            { 'LeftUpperLeg', 'LeftHip' },
+            { 'LeftLowerLeg', 'LeftKnee' },
+            { 'LeftFoot', 'LeftAnkle' },
+            { 'LeftFoot', Toe },
+            { 'RightUpperLeg', 'RightHip' },
+            { 'RightLowerLeg', 'RightKnee' },
+            { 'RightFoot', 'RightAnkle' },
+            { 'RightFoot', Toe },
+        },
+        ['Bones'] = {
+            { 1, 2 },
+            { 2, 3 },
+            { 3, 4 },
+            { 2, 5 },
+            { 5, 6 },
+            { 6, 7 },
+            { 2, 8 },
+            { 8, 9 },
+            { 9, 10 },
+            { 4, 11 },
+            { 11, 12 },
+            { 12, 13 },
+            { 13, 14 },
+            { 4, 15 },
+            { 15, 16 },
+            { 16, 17 },
+            { 17, 18 },
+        },
+    },
+    ['R6'] = {
+        ['Nodes'] = {
+            { 'Head', Centre },
+            { 'Torso', Vec3(0, 0.4, 0) },
+            { 'Torso', Vec3(0, -0.35, 0) },
+            { 'Left Arm', Vec3(0.25, 0.25, 0) },
+            { 'Left Arm', Vec3(0, -0.45, 0) },
+            { 'Right Arm', Vec3(-0.25, 0.25, 0) },
+            { 'Right Arm', Vec3(0, -0.45, 0) },
+            { 'Left Leg', Vec3(0, 0.5, 0) },
+            { 'Left Leg', Vec3(0, -0.5, 0) },
+            { 'Right Leg', Vec3(0, 0.5, 0) },
+            { 'Right Leg', Vec3(0, -0.5, 0) },
+        },
+        ['Bones'] = {
+            { 1, 2 },
+            { 2, 3 },
+            { 2, 4 },
+            { 4, 5 },
+            { 2, 6 },
+            { 6, 7 },
+            { 3, 8 },
+            { 8, 9 },
+            { 3, 10 },
+            { 10, 11 },
+        },
     },
 }
 
-local Joints = {
-    ['Neck'] = { 'Torso', Vec3(0, 1, 0) },
-    ['Pelvis'] = { 'Torso', Vec3(0, -1, 0) },
-    ['RightArm'] = { 'Right Arm', Vec3(0, 1, 0) },
-    ['LeftArm'] = { 'Left Arm', Vec3(0, 1, 0) },
-    ['RightLeg'] = { 'Torso', Vec3(0.5, -1, 0) },
-    ['LeftLeg'] = { 'Torso', Vec3(-0.5, -1, 0) },
-    ['RightHand'] = { 'Right Arm', Vec3(0, -1, 0) },
-    ['LeftHand'] = { 'Left Arm', Vec3(0, -1, 0) },
-    ['RightFoot'] = { 'Right Leg', Vec3(0, -1, 0) },
-    ['LeftFoot'] = { 'Left Leg', Vec3(0, -1, 0) },
-}
+local BoneMax = Max(#Rigs['R15']['Bones'], #Rigs['R6']['Bones'])
 
-Bones['R6'] = {
-    { 'Head', Joints['Neck'] },
-    { Joints['Neck'], Joints['Pelvis'] },
-    { Joints['Neck'], Joints['RightArm'] },
-    { Joints['RightArm'], Joints['RightHand'] },
-    { Joints['Neck'], Joints['LeftArm'] },
-    { Joints['LeftArm'], Joints['LeftHand'] },
-    { Joints['Pelvis'], Joints['RightLeg'] },
-    { Joints['RightLeg'], Joints['RightFoot'] },
-    { Joints['Pelvis'], Joints['LeftLeg'] },
-    { Joints['LeftLeg'], Joints['LeftFoot'] },
-}
-
-local BoneMax = Max(#Bones['R15'], #Bones['R6'])
-
-local function JointName(Node)
-    if type(Node) == 'string' then
-        return Node
-    end
-    return Node[1]
+local function IsJoint(Object)
+    return Object:IsA('JointInstance') or Object:IsA('AnimationConstraint')
 end
 
-local function JointPos(Part, Node)
-    if type(Node) == 'string' then
-        return Part['Position']
+local function NodeOffset(Part, Node)
+    local Anchor, Scale = Node[2], Node[3]
+    if type(Anchor) ~= 'string' then
+        return Part['Size'] * Anchor
     end
-    return Part['CFrame'] * Node[2]
+
+    local Joint = Part:FindFirstChild(Anchor)
+    local Attachment = Part:FindFirstChild(Anchor .. 'RigAttachment')
+    local Offset
+    if Joint and IsJoint(Joint) then
+        Offset = Joint['C1']['Position']
+    elseif Attachment then
+        Offset = Attachment['Position']
+    end
+
+    return Offset and Scale and Offset * Scale or Offset
 end
 
 -- // Box fitting
@@ -302,7 +318,7 @@ local function RestPose(Root, Parts)
     local Rest, Links = { [Root] = CFrame['identity'] }, {}
     for I = 1, #Parts + 1 do
         for _, Joint in (Parts[I] or Root):GetChildren() do
-            if Joint:IsA('JointInstance') and Joint['Part0'] and Joint['Part1'] then
+            if IsJoint(Joint) and Joint['Part0'] and Joint['Part1'] then
                 Links[#Links + 1] = Joint
             end
         end
@@ -653,6 +669,9 @@ local function GuiLine(Parent, Z)
                 Frame['Visible'] = Value
             elseif Points[Key] ~= nil then
                 Points[Key] = Value
+                if Key == 'From' then
+                    return
+                end
 
                 local StartPoint, EndPoint, Thickness = Points['From'], Points['To'], Points['Thickness']
                 local X1, Y1, X2, Y2 =
@@ -712,13 +731,14 @@ end
 local function StrokeLine(Item, X1, Y1, X2, Y2, Color, Thickness)
     local Object = Item['Drawing']
 
-    if Item['X1'] ~= X1 or Item['Y1'] ~= Y1 then
+    local Moved = Item['X1'] ~= X1 or Item['Y1'] ~= Y1
+    if Moved then
         Item['X1'] = X1
         Item['Y1'] = Y1
         Object['From'] = Vec2(X1, Y1)
     end
 
-    if Item['X2'] ~= X2 or Item['Y2'] ~= Y2 then
+    if Moved or Item['X2'] ~= X2 or Item['Y2'] ~= Y2 then
         Item['X2'] = X2
         Item['Y2'] = Y2
         Object['To'] = Vec2(X2, Y2)
@@ -1587,6 +1607,9 @@ ESP['Skeleton'] = SkeletonComponent
 function SkeletonComponent:New()
     local Self = Base['New'](self)
     Self['Map'] = {}
+    Self['X'] = {}
+    Self['Y'] = {}
+    Self['Seen'] = {}
     Self['Stamp'] = 0
     return Self
 end
@@ -1602,38 +1625,21 @@ end
 
 function SkeletonComponent:Build(Char, Now)
     if self['Char'] == Char and Now - self['Stamp'] < 0.5 then
-        return self['Map']
+        return
     end
 
     self['Char'] = Char
     self['Stamp'] = Now
+    self['Rig'] = Char:FindFirstChild('UpperTorso') and Rigs['R15'] or Rigs['R6']
 
     local Map = self['Map']
     table['clear'](Map)
 
-    local Rig = Char:FindFirstChild('UpperTorso') and Bones['R15'] or Bones['R6']
-    local function GetJoint(Node)
-        local Part = Char:FindFirstChild(JointName(Node))
-        if not Part or type(Node) == 'string' or type(Node[2]) ~= 'string' then
-            return Part, Node
-        end
-
-        local Motor = Part:FindFirstChild(Node[2])
-        if Motor and Motor:IsA('JointInstance') then
-            return Part, { Node[1], Motor['C1']['Position'] }
-        end
-        return nil, nil
+    for I, Node in self['Rig']['Nodes'] do
+        local Part = Char:FindFirstChild(Node[1])
+        local Offset = Part and NodeOffset(Part, Node)
+        Map[I] = Offset and { Part, Offset } or false
     end
-
-    for I = 1, #Rig do
-        local PartA, NodeA = GetJoint(Rig[I][1])
-        local PartB, NodeB = GetJoint(Rig[I][2])
-        if PartA and PartB then
-            Map[I] = { PartA, NodeA, PartB, NodeB }
-        end
-    end
-
-    return Map
 end
 
 function SkeletonComponent:Draw(Esp, On, Data)
@@ -1649,24 +1655,33 @@ function SkeletonComponent:Draw(Esp, On, Data)
         end
     end
 
-    local Values, Pairs = Esp['Values'], self['Pairs']
-    local Map = self:Build(Data['Char'], Esp['Now'])
+    self:Build(Data['Char'], Esp['Now'])
+
+    local Values, Pairs, Bones = Esp['Values'], self['Pairs'], self['Rig']['Bones']
+    local X, Y, Seen = self['X'], self['Y'], self['Seen']
+
+    for I, Node in self['Map'] do
+        if Node then
+            X[I], Y[I], Seen[I] = Esp:Project(Node[1]['CFrame'] * Node[2])
+        else
+            Seen[I] = false
+        end
+    end
 
     for I = 1, BoneMax do
-        local Bone = Map[I]
-        local X1, Y1, OnA, X2, Y2, OnB
+        local Bone = Bones[I]
+        local From, To
         if Bone then
-            X1, Y1, OnA = Esp:Project(JointPos(Bone[1], Bone[2]))
-            X2, Y2, OnB = Esp:Project(JointPos(Bone[3], Bone[4]))
+            From, To = Bone[1], Bone[2]
         end
 
-        if OnA and OnB then
+        if Bone and Seen[From] and Seen[To] then
             DrawPair(
                 Pairs[I],
-                X1,
-                Y1,
-                X2,
-                Y2,
+                X[From],
+                Y[From],
+                X[To],
+                Y[To],
                 Values['SkeletonColor'],
                 1,
                 Values['SkeletonOutline'],
@@ -1977,7 +1992,7 @@ function PlayerObject:Hide(KeepHighlight)
     end
 end
 
-function PlayerObject:Render(Esp, Data)
+function PlayerObject:Render(Esp, Data, MenuOpen)
     self:Boot(Esp)
 
     local Values, Root = Esp['Values'], self['Root']
@@ -2011,11 +2026,11 @@ function PlayerObject:Render(Esp, Data)
     )
     self['Armor']:Draw(Values['Armorbar'], 1, 100, Esp['ArmorConfig'], W - 2)
     self['Flag']:Draw(Esp, Values['EspFlags'], Data)
-    self['Skeleton']:Draw(Esp, Values['Skeletons'], Data)
+    self['Skeleton']:Draw(Esp, Values['Skeletons'] and not MenuOpen, Data)
     self['Highlighter']:Draw(Esp, Values['Highlights'], Data['Char'], self['Hum'])
     self['Head']:Draw(Esp, Values['Head'], Data)
-    self['Trace']:Draw(Esp, Values['Tracers'], Data)
-    self['Look']:Draw(Esp, Values['Look'], Data)
+    self['Trace']:Draw(Esp, Values['Tracers'] and not MenuOpen, Data)
+    self['Look']:Draw(Esp, Values['Look'] and not MenuOpen, Data)
 end
 
 function PlayerObject:Kill()
@@ -2244,12 +2259,7 @@ function ESP:Step()
 
         local Data = self:Data(Object)
         if Data then
-            Object:Render(self, Data)
-            if MenuOpen then
-                Object['Skeleton']:Hide()
-                Object['Look']:Hide()
-                Object['Trace']:Hide()
-            end
+            Object:Render(self, Data, MenuOpen)
         else
             Object:Hide(true)
             Object['Highlighter']:Draw(self, HighlightsOn, Object['Char'], Object['Hum'])
@@ -2513,6 +2523,7 @@ end
 
 function Preview:Destroy()
     self:SetModel(nil)
+    self['Template']:Destroy()
     self['Gui']:Destroy()
 end
 
