@@ -41,7 +41,7 @@ ESP.Flags['Skeletons'] = true
 | Weapon | `Weapon` | The name of the tool they're holding, like `[Sword]` |
 | State flags | `EspFlags` | Tags like Running, Jumping, Falling, Climbing, Swimming, Seated, Flying and Ragdoll |
 | Skeletons | `Skeletons` | Bone lines that follow the real joints on R15 and R6, at any rig scale |
-| Head | `Head` | A circle on the head, with an optional fill |
+| Head | `Head` | A circle sized to the head, drawn like the skeleton, with an optional fill |
 | Highlights | `Highlights` | A Roblox Highlight on their character |
 | Tracers | `Tracers` | A line from the screen to the player |
 | Look | `Look` | A line showing which way they're facing |
@@ -58,7 +58,7 @@ ESP.Flags['Skeletons'] = true
 - **Ragdolls are detected** from the humanoid state, but sitting players and players welded to a seat don't count as ragdolled.
 - **The font** is Tahoma Bold 8px. The first time it runs, it downloads the font into `Esp/Fonts` in your executor's workspace folder and reuses it after that.
 - **The GUI goes in `gethui()`** when your executor has it, and in `CoreGui` when it doesn't.
-- **If `getgenv().Library.Window.Open` is true**, skeletons, look lines and tracers hide. This is for UI libraries that set that value while their menu is open.
+- **If `getgenv().Library.Window.Open` is true**, skeletons, head circles, look lines and tracers hide. This is for UI libraries that set that value while their menu is open.
 
 ### Flags
 
