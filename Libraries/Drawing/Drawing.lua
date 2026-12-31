@@ -1,5 +1,5 @@
 -- // Variables
-local DrawingLibrary = {}
+local DrawingLib = {}
 
 local Vec2 = Vector2.new
 local FromOffset = UDim2.fromOffset
@@ -579,7 +579,7 @@ function Canvas:Destroy()
 end
 
 -- // Core
-function DrawingLibrary.new(Options)
+function DrawingLib.new(Options)
     Options = Options or {}
     local Parent = Options['Parent'] or gethui and gethui() or game:GetService('CoreGui')
     local Name = Options['Name']
@@ -606,4 +606,4 @@ function DrawingLibrary.new(Options)
 end
 
 -- // Return
-return DrawingLibrary
+return DrawingLib

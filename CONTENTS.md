@@ -19,7 +19,7 @@ local ConnectionManager = loadstring(game:HttpGet('https://raw.githubusercontent
 Lines, boxes, circles, text and images on screen, made of normal Roblox GUI objects and removed with one call.
 
 ```lua
-local DrawingLibrary = loadstring(game:HttpGet('https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua'))()
+local DrawingLib = loadstring(game:HttpGet('https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua'))()
 ```
 
 ### [Esp](Libraries/Esp)

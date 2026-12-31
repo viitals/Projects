@@ -40,7 +40,6 @@ local FromOffset = UDim2['fromOffset']
 local Vec2 = Vector2['new']
 local Vec3 = Vector3['new']
 local BarTime = 0.2
-local DrawingUrl = 'https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua'
 
 local Clock = os['clock']
 local Floor = math['floor']
@@ -65,12 +64,16 @@ local Ragdolled = {
 }
 
 -- // Drawing
-local DrawingLibrary
+local DrawingLib
 for _ = 1, 8 do
-    local Ok, Source = pcall(game['HttpGet'], game, DrawingUrl)
+    local Ok, Source = pcall(
+        game['HttpGet'],
+        game,
+        'https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua'
+    )
     local Chunk = Ok and loadstring(Source)
-    DrawingLibrary = Chunk and Chunk()
-    if DrawingLibrary then
+    DrawingLib = Chunk and Chunk()
+    if DrawingLib then
         break
     end
     task['wait'](0.2)
@@ -600,15 +603,8 @@ end
 
 -- // Drawing lines
 local function Line(Thickness, Z, Canvas)
-    local Object = Canvas and Canvas:Line({}) or Drawing['new']('Line')
-    Object['Thickness'] = Thickness
-    Object['Transparency'] = 0
-    Object['ZIndex'] = Canvas and 10 + Z or Z
-    Object['Visible'] = false
-
     return {
-        ['Drawing'] = Object,
-        ['Canvas'] = Canvas,
+        ['Drawing'] = Canvas:Line({ ['Thickness'] = Thickness, ['ZIndex'] = 10 + Z, ['Visible'] = false }),
         ['IsVisible'] = false,
         ['Thick'] = Thickness,
         ['X1'] = -1,
@@ -628,17 +624,9 @@ end
 local function StrokeLine(Item, X1, Y1, X2, Y2, Color, Thickness)
     local Object = Item['Drawing']
 
-    local Moved = Item['X1'] ~= X1 or Item['Y1'] ~= Y1
-    if Moved or Item['X2'] ~= X2 or Item['Y2'] ~= Y2 then
+    if Item['X1'] ~= X1 or Item['Y1'] ~= Y1 or Item['X2'] ~= X2 or Item['Y2'] ~= Y2 then
         Item['X1'], Item['Y1'], Item['X2'], Item['Y2'] = X1, Y1, X2, Y2
-        if Item['Canvas'] then
-            Object:Set({ ['From'] = Vec2(X1, Y1), ['To'] = Vec2(X2, Y2) })
-        else
-            if Moved then
-                Object['From'] = Vec2(X1, Y1)
-            end
-            Object['To'] = Vec2(X2, Y2)
-        end
+        Object:Set({ ['From'] = Vec2(X1, Y1), ['To'] = Vec2(X2, Y2) })
     end
 
     Update(Item, 'Col', Object, 'Color', Color)
@@ -907,14 +895,14 @@ function ESP:Build()
     })
     List(BottomList, { ['Padding'] = UDim['new'](0, 3) })
 
-    local function InfoLine(Order)
-        local Label = self:Label({ ['Parent'] = BottomList, ['Alignment'] = 'Center', ['Size'] = Dim2(1, 0, 0, 12) })
+    local function InfoLine(Order, High, Align)
+        local Label = self:Label({ ['Parent'] = BottomList, ['Alignment'] = 'Center', ['Size'] = Dim2(1, 0, 0, High) })
         Label['Instance']['LayoutOrder'] = Order
-        Label['Instance']['TextYAlignment'] = Enum['TextYAlignment']['Top']
+        Label['Instance']['TextYAlignment'] = Enum['TextYAlignment'][Align]
         return Label
     end
 
-    local DistanceText, WeaponText = InfoLine(1), InfoLine(2)
+    local DistanceText, WeaponText = InfoLine(1, 10, 'Top'), InfoLine(2, 13, 'Bottom')
 
     local ArmorHolder = Group({
         ['Parent'] = BottomList,
@@ -2055,8 +2043,12 @@ function ESP:RemovePlayer(Player)
 end
 
 function ESP:Boot()
-    self['Canvas'] = self['Canvas']
-        or DrawingLibrary['new']({ ['Name'] = '\0', ['DisplayOrder'] = 1, ['Parent'] = GuiParent })
+    if self['Canvas'] then
+        return
+    end
+
+    self['Canvas'] = DrawingLib['new']({ ['Name'] = '\0', ['DisplayOrder'] = 1, ['Parent'] = GuiParent })
+    self['LineCanvas'] = DrawingLib['new']({ ['Name'] = '\0', ['DisplayOrder'] = 2, ['Parent'] = GuiParent })
 end
 
 function ESP:Configs()
@@ -2117,7 +2109,9 @@ function ESP:Unload()
 
     if self['Canvas'] then
         self['Canvas']:Destroy()
+        self['LineCanvas']:Destroy()
         self['Canvas'] = nil
+        self['LineCanvas'] = nil
     end
 
     table['clear'](self['Values'])
@@ -2175,7 +2169,7 @@ local Preview = setmetatable({ ['Highlighter'] = FakeHighlight }, { ['__index'] 
 Preview['__index'] = Preview
 
 function ESP:CreatePreview(Viewport)
-    local Canvas = DrawingLibrary['new']({ ['Name'] = '\0', ['Parent'] = Viewport })
+    local Canvas = DrawingLib['new']({ ['Name'] = '\0', ['Parent'] = Viewport })
     local Self = setmetatable(
         { ['Viewport'] = Viewport, ['Canvas'] = Canvas, ['LineCanvas'] = Canvas, ['Values'] = {}, ['Saved'] = {} },
         Preview
