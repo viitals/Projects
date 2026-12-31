@@ -40,6 +40,7 @@ local FromOffset = UDim2['fromOffset']
 local Vec2 = Vector2['new']
 local Vec3 = Vector3['new']
 local BarTime = 0.2
+local DrawingUrl = 'https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua'
 
 local Clock = os['clock']
 local Floor = math['floor']
@@ -54,9 +55,6 @@ local Huge = math['huge']
 
 local White = Rgb(255, 255, 255)
 local Black = Rgb(0, 0, 0)
-local Miter = Enum['LineJoinMode']['Miter']
-local BorderMode = Enum['ApplyStrokeMode']['Border']
-local InnerStroke = Enum['BorderStrokePosition']['Inner']
 
 local StateType = Enum['HumanoidStateType']
 local Ragdolled = {
@@ -65,6 +63,18 @@ local Ragdolled = {
     [StateType['GettingUp']] = true,
     [StateType['FallingDown']] = true,
 }
+
+-- // Drawing
+local DrawingLibrary
+for _ = 1, 8 do
+    local Ok, Source = pcall(game['HttpGet'], game, DrawingUrl)
+    local Chunk = Ok and loadstring(Source)
+    DrawingLibrary = Chunk and Chunk()
+    if DrawingLibrary then
+        break
+    end
+    task['wait'](0.2)
+end
 
 -- // Library
 local ESP = {
@@ -526,18 +536,6 @@ local function Create(Class, Props, Defaults)
     return Object
 end
 
-local function CloneTree(Original)
-    local Copy = Original:Clone()
-    local Lookup = { [Original] = Copy }
-    local From, To = Original:GetDescendants(), Copy:GetDescendants()
-
-    for I, Object in From do
-        Lookup[Object] = To[I]
-    end
-
-    return Copy, Lookup
-end
-
 local function Set(Object, Key, Value)
     if Object[Key] ~= Value then
         Object[Key] = Value
@@ -552,20 +550,11 @@ local function Update(Store, Key, Object, Prop, Value)
 end
 
 local function FitCentered(Label, Width, Store)
-    local Odd = (Width - Floor(Label['TextBounds']['X'] + 0.5)) % 2 == 1
+    local Odd = (Width - Floor(Label['Instance']['TextBounds']['X'] + 0.5)) % 2 == 1
     if Store[Label] ~= Odd then
         Store[Label] = Odd
         local Size = Label['Size']
         Label['Size'] = Dim2(Size['X']['Scale'], Odd and -1 or 0, Size['Y']['Scale'], Size['Y']['Offset'])
-    end
-end
-
-local function FitAnchored(Label, Store)
-    local Odd = Floor(Label['TextBounds']['X'] + 0.5) % 2 == 1
-    if Store[Label] ~= Odd then
-        Store[Label] = Odd
-        Label['AnchorPoint'] = Vec2(Odd and 0 or 0.5, 0.5)
-        Label['Size'] = Dim2(0, Odd and 1 or 0, 0, 12)
     end
 end
 
@@ -581,137 +570,45 @@ local function Unwrap(Value)
     return Value
 end
 
-local function Paint(Frame, Gradient, On, Config, State)
+local function Paint(Fill, Gradient, On, Config)
+    Fill['Transparency'] = On and Config['Trans'] or 1
+    Gradient['Visible'] = On and not Config['Static'] or false
+
     if not On then
-        Update(State, 'Trans', Frame, 'BackgroundTransparency', 1)
-        Update(State, 'GradOn', Gradient, 'Enabled', false)
         return
     end
 
-    local Color = Config['Col']
-    Update(State, 'Col', Frame, 'BackgroundColor3', Color)
-    Update(State, 'Trans', Frame, 'BackgroundTransparency', Config['Trans'])
-    Update(State, 'GradOn', Gradient, 'Enabled', not Config['Static'])
-
-    if Config['Static'] then
-        return
+    Fill['Color'] = Config['Col']
+    if not Config['Static'] then
+        Gradient['Color'] = Config['Col']
+        Gradient['Transparency'] = Config['Type'] == 'Half' and FillTrans['Half'] or FillTrans['Full']
+        Gradient['Rotation'] = Config['Rot']
     end
-
-    if State['Last'] ~= Color then
-        State['Last'] = Color
-        Gradient['Color'] = ColorSequence['new'](Color)
-    end
-
-    Update(
-        State,
-        'Sequence',
-        Gradient,
-        'Transparency',
-        Config['Type'] == 'Half' and FillTrans['Half'] or FillTrans['Full']
-    )
-    Update(State, 'Rot', Gradient, 'Rotation', Config['Rot'])
 end
 
-local function Stroke(Parent, Border)
-    return Create('UIStroke', {
+local function OutlinedBox(Canvas, Parent, Color, OutlineColor)
+    return Canvas:Square({
         ['Parent'] = Parent,
-        ['ApplyStrokeMode'] = Border and BorderMode or nil,
-        ['Color'] = Black,
-        ['Thickness'] = 1,
-        ['LineJoinMode'] = Miter,
+        ['Position'] = FromOffset(2, 2),
+        ['Size'] = Dim2(1, -4, 1, -4),
+        ['Color'] = Color,
+        ['Filled'] = false,
+        ['Outline'] = true,
+        ['OutlineColor'] = OutlineColor,
     })
-end
-
-local function BoxStrokes(Frame, InlineColor, OutlineColor)
-    local Inline = Create('UIStroke', {
-        ['Parent'] = Frame,
-        ['ApplyStrokeMode'] = BorderMode,
-        ['BorderOffset'] = UDim['new'](0, -1),
-        ['BorderStrokePosition'] = InnerStroke,
-        ['Color'] = InlineColor,
-        ['LineJoinMode'] = Miter,
-        ['Thickness'] = 1,
-    })
-
-    local Outline = Create('UIStroke', {
-        ['Parent'] = Frame,
-        ['ApplyStrokeMode'] = BorderMode,
-        ['BorderStrokePosition'] = InnerStroke,
-        ['Color'] = OutlineColor,
-        ['LineJoinMode'] = Miter,
-        ['Thickness'] = 3,
-        ['ZIndex'] = 0,
-    })
-
-    return Inline, Outline
 end
 
 -- // Drawing lines
-local function GuiLine(Parent, Z)
-    local Frame = Create('Frame', {
-        ['Parent'] = Parent,
-        ['BorderSizePixel'] = 0,
-        ['Visible'] = false,
-        ['ZIndex'] = 10 + Z,
-    })
-    local Points = { ['From'] = Vec2(0, 0), ['To'] = Vec2(0, 0), ['Thickness'] = 1 }
-
-    return setmetatable({}, {
-        ['__index'] = {
-            ['Remove'] = function()
-                Frame:Destroy()
-            end,
-        },
-        ['__newindex'] = function(_, Key, Value)
-            if Key == 'Color' then
-                Frame['BackgroundColor3'] = Value
-            elseif Key == 'Visible' then
-                Frame['Visible'] = Value
-            elseif Points[Key] ~= nil then
-                Points[Key] = Value
-                if Key == 'From' then
-                    return
-                end
-
-                local StartPoint, EndPoint, Thickness = Points['From'], Points['To'], Points['Thickness']
-                local X1, Y1, X2, Y2 =
-                    Floor(StartPoint['X']), Floor(StartPoint['Y']), Floor(EndPoint['X']), Floor(EndPoint['Y'])
-                local DX, DY = X2 - X1, Y2 - Y1
-
-                if Abs(DX) <= 1 or Abs(DY) <= 1 then
-                    local Half = Floor(Thickness / 2)
-                    local Steep = Abs(DY) >= Abs(DX)
-                    Frame['AnchorPoint'] = Vec2(0, 0)
-                    Frame['Rotation'] = 0
-                    Frame['Position'] = Steep and FromOffset(X1 - Half, Min(Y1, Y2) - Half)
-                        or FromOffset(Min(X1, X2) - Half, Y1 - Half)
-                    Frame['Size'] = Steep and FromOffset(Thickness, Abs(DY) + 1 + Half * 2)
-                        or FromOffset(Abs(DX) + 1 + Half * 2, Thickness)
-                    return
-                end
-
-                local Length = Floor(math['sqrt'](DX * DX + DY * DY) + 0.5) + Thickness
-                local CX, CY = (X1 + X2) * 0.5 + 0.5, (Y1 + Y2) * 0.5 + 0.5
-                local PX, PY = Floor(CX), Floor(CY)
-
-                Frame['Position'] = FromOffset(PX, PY)
-                Frame['Size'] = FromOffset(Length, Thickness)
-                Frame['AnchorPoint'] = Vec2(0.5 - (CX - PX) / Length, 0.5 - (CY - PY) / Thickness)
-                Frame['Rotation'] = math['deg'](math['atan2'](DY, DX))
-            end
-        end,
-    })
-end
-
-local function Line(Thickness, Z, Parent)
-    local Object = Parent and GuiLine(Parent, Z) or Drawing['new']('Line')
+local function Line(Thickness, Z, Canvas)
+    local Object = Canvas and Canvas:Line({}) or Drawing['new']('Line')
     Object['Thickness'] = Thickness
     Object['Transparency'] = 0
-    Object['ZIndex'] = Z
+    Object['ZIndex'] = Canvas and 10 + Z or Z
     Object['Visible'] = false
 
     return {
         ['Drawing'] = Object,
+        ['Canvas'] = Canvas,
         ['IsVisible'] = false,
         ['Thick'] = Thickness,
         ['X1'] = -1,
@@ -732,16 +629,16 @@ local function StrokeLine(Item, X1, Y1, X2, Y2, Color, Thickness)
     local Object = Item['Drawing']
 
     local Moved = Item['X1'] ~= X1 or Item['Y1'] ~= Y1
-    if Moved then
-        Item['X1'] = X1
-        Item['Y1'] = Y1
-        Object['From'] = Vec2(X1, Y1)
-    end
-
     if Moved or Item['X2'] ~= X2 or Item['Y2'] ~= Y2 then
-        Item['X2'] = X2
-        Item['Y2'] = Y2
-        Object['To'] = Vec2(X2, Y2)
+        Item['X1'], Item['Y1'], Item['X2'], Item['Y2'] = X1, Y1, X2, Y2
+        if Item['Canvas'] then
+            Object:Set({ ['From'] = Vec2(X1, Y1), ['To'] = Vec2(X2, Y2) })
+        else
+            if Moved then
+                Object['From'] = Vec2(X1, Y1)
+            end
+            Object['To'] = Vec2(X2, Y2)
+        end
     end
 
     Update(Item, 'Col', Object, 'Color', Color)
@@ -749,8 +646,8 @@ local function StrokeLine(Item, X1, Y1, X2, Y2, Color, Thickness)
     Update(Item, 'IsVisible', Object, 'Visible', true)
 end
 
-local function NewPair(Parent)
-    return { ['Back'] = Line(3, 1, Parent), ['Front'] = Line(1, 2, Parent) }
+local function NewPair(Canvas)
+    return { ['Back'] = Line(3, 1, Canvas), ['Front'] = Line(1, 2, Canvas) }
 end
 
 local function HidePair(Pair)
@@ -908,25 +805,20 @@ function ESP:Bounds(Object, Char, Root, Live)
     return X, Y, W, H
 end
 
--- // Template
+-- // Build
+function ESP:Label(Props)
+    Props['Font'] = self['Font']
+    Props['TextSize'] = 12
+    Props['Outline'] = true
+    return self['Canvas']:Text(Props)
+end
+
 function ESP:Build()
+    local Canvas = self['Canvas']
     local Clear = { ['BackgroundTransparency'] = 1 }
-    local TextBase = {
-        ['BackgroundTransparency'] = 1,
-        ['FontFace'] = self['Font'],
-        ['Text'] = '',
-        ['TextColor3'] = White,
-        ['TextSize'] = 12,
-    }
 
     local function Group(Props)
         return Create('Frame', Props, Clear)
-    end
-
-    local function Label(Props)
-        local Object = Create('TextLabel', Props, TextBase)
-        Stroke(Object)
-        return Object
     end
 
     local function List(Parent, Props)
@@ -935,16 +827,17 @@ function ESP:Build()
         return Create('UIListLayout', Props)
     end
 
-    local Holder = Create('Frame', {
-        ['BackgroundColor3'] = White,
-        ['BackgroundTransparency'] = 0.6,
-        ['BorderSizePixel'] = 0,
-        ['Size'] = FromOffset(250, 250),
-    })
+    local Holder = Canvas:Square({ ['Transparency'] = 1, ['Visible'] = false })
+    local HolderFrame = Holder['Instance']
+    Holder['Parent'] = nil
+
+    -- // Box
+    local Box = OutlinedBox(Canvas, Holder)
+    Canvas:Gradient({ ['Parent'] = Box, ['Color'] = ColorSequence['new'](White, Rgb(199, 199, 199)) })
 
     -- // Left (health)
     local Left = Group({
-        ['Parent'] = Holder,
+        ['Parent'] = HolderFrame,
         ['AnchorPoint'] = Vec2(1, 0),
         ['AutomaticSize'] = Enum['AutomaticSize']['X'],
         ['Position'] = Dim2(0, -2, 0, 0),
@@ -967,43 +860,20 @@ function ESP:Build()
         Group({ ['Parent'] = Left, ['AutomaticSize'] = Enum['AutomaticSize']['X'], ['Size'] = Dim2(0, 5, 1, 0) })
     List(BarHolder, { ['FillDirection'] = Enum['FillDirection']['Horizontal'], ['Padding'] = UDim['new'](0, -10) })
 
-    local HealthBack = Create(
-        'Frame',
-        { ['Parent'] = BarHolder, ['BackgroundColor3'] = Black, ['BorderSizePixel'] = 0, ['Size'] = Dim2(0, 4, 1, 0) }
-    )
+    local HealthBack = Canvas:Square({ ['Parent'] = BarHolder, ['Color'] = Black, ['Size'] = Dim2(0, 4, 1, 0) })
+    local HealthBar = Canvas:Square({ ['Parent'] = HealthBack, ['Outline'] = true })
+    local HealthGrad = Canvas:Gradient({ ['Parent'] = HealthBar, ['Rotation'] = 90 })
 
-    local HealthBar = Create('Frame', {
-        ['Parent'] = HealthBack,
-        ['BackgroundColor3'] = White,
-        ['BorderSizePixel'] = 0,
-        ['LayoutOrder'] = 1,
-        ['Position'] = Dim2(0, 1, 0.25, 0),
-        ['Size'] = Dim2(1, -2, 0.75, 0),
-    })
-    Stroke(HealthBar, true)
-
-    Create('UIGradient', {
-        ['Parent'] = HealthBar,
-        ['Rotation'] = 90,
-        ['Color'] = ColorSequence['new']({
-            ColorSequenceKeypoint['new'](0, Rgb(0, 255, 80)),
-            ColorSequenceKeypoint['new'](0.4, Rgb(255, 230, 0)),
-            ColorSequenceKeypoint['new'](0.7, Rgb(255, 120, 0)),
-            ColorSequenceKeypoint['new'](1, Rgb(255, 40, 40)),
-        }),
-    })
-
-    local HealthText = Label({
+    local HealthText = self:Label({
         ['Parent'] = HealthBar,
         ['AnchorPoint'] = Vec2(0.5, 0.5),
         ['Position'] = Dim2(0.5, 0, 0, -1),
-        ['Size'] = Dim2(0, 0, 0, 12),
-        ['TextColor3'] = Rgb(0, 255, 80),
+        ['Alignment'] = 'Center',
     })
 
     -- // Up (name)
     local Up = Group({
-        ['Parent'] = Holder,
+        ['Parent'] = HolderFrame,
         ['AnchorPoint'] = Vec2(0, 1),
         ['AutomaticSize'] = Enum['AutomaticSize']['Y'],
         ['Position'] = Dim2(0, 0, 0, -3),
@@ -1018,12 +888,12 @@ function ESP:Build()
         ['Size'] = Dim2(1, -2, 0, 0),
     })
 
-    local NameText =
-        Label({ ['Parent'] = TitleHolder, ['AutomaticSize'] = Enum['AutomaticSize']['Y'], ['Size'] = Dim2(1, 0, 1, 0) })
+    local NameText = self:Label({ ['Parent'] = TitleHolder, ['Alignment'] = 'Center', ['Size'] = Dim2(1, 0, 1, 0) })
+    NameText['Instance']['AutomaticSize'] = Enum['AutomaticSize']['Y']
 
     -- // Down (distance, weapon, armor)
     local Down = Group({
-        ['Parent'] = Holder,
+        ['Parent'] = HolderFrame,
         ['AutomaticSize'] = Enum['AutomaticSize']['Y'],
         ['Position'] = Dim2(0, -1, 1, 1),
         ['Size'] = Dim2(1, 2, 0, 0),
@@ -1038,12 +908,10 @@ function ESP:Build()
     List(BottomList, { ['Padding'] = UDim['new'](0, 3) })
 
     local function InfoLine(Order)
-        return Label({
-            ['Parent'] = BottomList,
-            ['LayoutOrder'] = Order,
-            ['Size'] = Dim2(1, 0, 0, 12),
-            ['TextYAlignment'] = Enum['TextYAlignment']['Top'],
-        })
+        local Label = self:Label({ ['Parent'] = BottomList, ['Alignment'] = 'Center', ['Size'] = Dim2(1, 0, 0, 12) })
+        Label['Instance']['LayoutOrder'] = Order
+        Label['Instance']['TextYAlignment'] = Enum['TextYAlignment']['Top']
+        return Label
     end
 
     local DistanceText, WeaponText = InfoLine(1), InfoLine(2)
@@ -1056,49 +924,25 @@ function ESP:Build()
     })
     Create('UIPadding', { ['Parent'] = ArmorHolder, ['PaddingTop'] = UDim['new'](0, 3) })
 
-    local ArmorBack = Create(
-        'Frame',
-        { ['Parent'] = ArmorHolder, ['BackgroundColor3'] = Black, ['BorderSizePixel'] = 0, ['Size'] = Dim2(1, 0, 0, 2) }
-    )
-    Stroke(ArmorBack, true)
-
-    local ArmorBar = Create('Frame', {
-        ['Parent'] = ArmorBack,
-        ['AutomaticSize'] = Enum['AutomaticSize']['X'],
-        ['BackgroundColor3'] = White,
-        ['BorderSizePixel'] = 0,
-        ['Size'] = Dim2(0.5, 0, 1, 0),
+    local ArmorBack = Canvas:Square({
+        ['Parent'] = ArmorHolder,
+        ['Color'] = Black,
+        ['Outline'] = true,
+        ['Size'] = Dim2(1, 0, 0, 2),
     })
-    Stroke(ArmorBar, true)
+    local ArmorBar = Canvas:Square({ ['Parent'] = ArmorBack, ['Outline'] = true })
+    local ArmorGrad = Canvas:Gradient({ ['Parent'] = ArmorBar, ['Rotation'] = 90 })
 
-    Create(
-        'UIGradient',
-        { ['Parent'] = ArmorBar, ['Rotation'] = 90, ['Color'] = ColorSequence['new'](Rgb(0, 85, 255)) }
-    )
-
-    local ArmorText = Label({
+    local ArmorText = self:Label({
         ['Parent'] = ArmorBar,
         ['AnchorPoint'] = Vec2(0.5, 0.5),
         ['Position'] = Dim2(1, 0, 0, 1),
-        ['Size'] = Dim2(0, 0, 0, 12),
-        ['TextColor3'] = Rgb(0, 85, 255),
-        ['TextYAlignment'] = Enum['TextYAlignment']['Top'],
-    })
-
-    -- // Box strokes
-    local Inline, Outline = BoxStrokes(Holder, Rgb(212, 213, 255), Black)
-
-    Create('UIGradient', {
-        ['Parent'] = Inline,
-        ['Color'] = ColorSequence['new']({
-            ColorSequenceKeypoint['new'](0, White),
-            ColorSequenceKeypoint['new'](1, Rgb(199, 199, 199)),
-        }),
+        ['Alignment'] = 'Center',
     })
 
     -- // Right (flags)
     local Right = Group({
-        ['Parent'] = Holder,
+        ['Parent'] = HolderFrame,
         ['AutomaticSize'] = Enum['AutomaticSize']['X'],
         ['Position'] = Dim2(1, 2, 0, 0),
         ['Size'] = Dim2(0, 1, 1, 0),
@@ -1114,83 +958,60 @@ function ESP:Build()
     })
     List(FlagsHolder, {})
 
-    local FlagText = Label({
-        ['Parent'] = FlagsHolder,
-        ['AutomaticSize'] = Enum['AutomaticSize']['XY'],
-        ['Size'] = Dim2(1, 0, 0, 0),
-        ['TextXAlignment'] = Enum['TextXAlignment']['Left'],
-        ['TextYAlignment'] = Enum['TextYAlignment']['Top'],
-    })
-
     -- // Fill + corners
-    local HolderGrad = Create('UIGradient', {
-        ['Parent'] = Holder,
-        ['Rotation'] = -90,
-        ['Color'] = ColorSequence['new'](Rgb(212, 213, 255)),
-        ['Transparency'] = FillTrans['Full'],
-    })
-
-    local Corners = Create('Frame', {
-        ['Parent'] = Holder,
-        ['BackgroundTransparency'] = 1,
-        ['BorderSizePixel'] = 0,
-        ['Size'] = Dim2(1, 0, 1, 0),
-        ['Visible'] = false,
-        ['ZIndex'] = 3,
-    })
+    local HolderGrad = Canvas:Gradient({ ['Parent'] = Holder })
+    local Corners = Canvas:Group({ ['Parent'] = Holder, ['Visible'] = false, ['ZIndex'] = 3 })
 
     local Layout = {
-        { Dim2(0, -1, 0, -1), Dim2(0.3, 0, 0, 1), Vec2(0, 0), 0 },
-        { Dim2(0, -1, 0, 0), Dim2(0, 1, 0.3, 0), Vec2(0, 0), 180 },
-        { Dim2(1, 1, 0, -1), Dim2(0.3, 0, 0, 1), Vec2(1, 0), 0 },
-        { Dim2(1, 1, 0, 0), Dim2(0, 1, 0.3, 0), Vec2(1, 0), 180 },
-        { Dim2(0, -1, 1, 1), Dim2(0.3, 0, 0, 1), Vec2(0, 1), 0 },
-        { Dim2(0, -1, 1, 1), Dim2(0, 1, 0.3, 0), Vec2(0, 1), -180 },
-        { Dim2(1, 1, 1, 1), Dim2(0.3, 0, 0, 1), Vec2(1, 1), 0 },
-        { Dim2(1, 1, 1, 1), Dim2(0, 1, 0.3, 0), Vec2(1, 1), -180 },
+        { Dim2(0, -1, 0, -1), Vec2(0, 0), 0 },
+        { Dim2(0, -1, 0, 0), Vec2(0, 0), 180 },
+        { Dim2(1, 1, 0, -1), Vec2(1, 0), 0 },
+        { Dim2(1, 1, 0, 0), Vec2(1, 0), 180 },
+        { Dim2(0, -1, 1, 1), Vec2(0, 1), 0 },
+        { Dim2(0, -1, 1, 1), Vec2(0, 1), -180 },
+        { Dim2(1, 1, 1, 1), Vec2(1, 1), 0 },
+        { Dim2(1, 1, 1, 1), Vec2(1, 1), -180 },
     }
 
-    local Edges, EdgeStrokes = {}, {}
+    local Edges = {}
     for I, Data in Layout do
-        Edges[I] = Create('Frame', {
+        Edges[I] = Canvas:Square({
             ['Parent'] = Corners,
-            ['BorderSizePixel'] = 0,
-            ['BackgroundColor3'] = White,
             ['Position'] = Data[1],
-            ['Size'] = Data[2],
-            ['AnchorPoint'] = Data[3],
-            ['Rotation'] = Data[4],
+            ['AnchorPoint'] = Data[2],
+            ['Rotation'] = Data[3],
+            ['Outline'] = true,
         })
-        EdgeStrokes[I] = Stroke(Edges[I])
     end
 
-    return Holder,
-        {
-            ['Inline'] = Inline,
-            ['Outline'] = Outline,
-            ['Corners'] = Corners,
-            ['Edges'] = Edges,
-            ['EdgeStrokes'] = EdgeStrokes,
-            ['Holder'] = Holder,
-            ['HolderGrad'] = HolderGrad,
-            ['NameText'] = NameText,
-            ['DistanceText'] = DistanceText,
-            ['WeaponText'] = WeaponText,
-            ['FlagsHolder'] = FlagsHolder,
-            ['FlagText'] = FlagText,
-            ['HealthBack'] = HealthBack,
-            ['HealthBar'] = HealthBar,
-            ['HealthText'] = HealthText,
-            ['ArmorBack'] = ArmorBack,
-            ['ArmorBar'] = ArmorBar,
-            ['ArmorText'] = ArmorText,
-        }
+    Holder['Parent'] = Canvas
+
+    return {
+        ['Box'] = Box,
+        ['Corners'] = Corners,
+        ['Edges'] = Edges,
+        ['Holder'] = Holder,
+        ['HolderGrad'] = HolderGrad,
+        ['NameText'] = NameText,
+        ['DistanceText'] = DistanceText,
+        ['WeaponText'] = WeaponText,
+        ['FlagsHolder'] = FlagsHolder,
+        ['HealthBack'] = HealthBack,
+        ['HealthBar'] = HealthBar,
+        ['HealthGrad'] = HealthGrad,
+        ['HealthText'] = HealthText,
+        ['ArmorBack'] = ArmorBack,
+        ['ArmorBar'] = ArmorBar,
+        ['ArmorGrad'] = ArmorGrad,
+        ['ArmorText'] = ArmorText,
+    }
 end
 
 function ESP:BuildBox(Parent, InlineColor, OutlineColor)
+    self:Boot()
     local Frame = Create('Frame', { ['Parent'] = Parent, ['BackgroundTransparency'] = 1, ['BorderSizePixel'] = 0 })
-    local Inline, Outline = BoxStrokes(Frame, InlineColor or White, OutlineColor or Black)
-    return Frame, Inline, Outline
+    local Box = OutlinedBox(self['Canvas'], Frame, InlineColor, OutlineColor)
+    return Frame, Box['LineStroke'], Box['OutlineStroke']
 end
 
 -- // Components
@@ -1209,9 +1030,7 @@ end
 
 function Base:Kill()
     for _, Item in self['Items'] do
-        if typeof(Item) == 'Instance' then
-            Item:Destroy()
-        end
+        Item:Destroy()
     end
     table['clear'](self['Items'])
 end
@@ -1223,9 +1042,8 @@ function BoxComponent:Draw(Esp, On, Data)
     local Refs, Values = self['Refs'], Esp['Values']
     local Is2D = On and Values['BoxType'] == '2D'
 
-    Set(Refs['Inline'], 'Enabled', Is2D)
-    Set(Refs['Outline'], 'Enabled', Is2D)
-    Set(Refs['Corners'], 'Visible', On and not Is2D)
+    Refs['Box']['Visible'] = Is2D
+    Refs['Corners']['Visible'] = On and not Is2D
 
     if On and not Is2D then
         local Across, Down = Floor(Data['W'] * 0.3 + 0.5), Floor(Data['H'] * 0.3 + 0.5)
@@ -1244,17 +1062,17 @@ function BoxComponent:Draw(Esp, On, Data)
     local Color, OutlineColor = Values['BoxColor'], Values['BoxOutlineColor']
     if self['Col'] ~= Color then
         self['Col'] = Color
-        Refs['Inline']['Color'] = Color
+        Refs['Box']['Color'] = Color
         for _, Edge in Refs['Edges'] do
-            Edge['BackgroundColor3'] = Color
+            Edge['Color'] = Color
         end
     end
 
     if self['OutCol'] ~= OutlineColor then
         self['OutCol'] = OutlineColor
-        Refs['Outline']['Color'] = OutlineColor
-        for _, Edge in Refs['EdgeStrokes'] do
-            Edge['Color'] = OutlineColor
+        Refs['Box']['OutlineColor'] = OutlineColor
+        for _, Edge in Refs['Edges'] do
+            Edge['OutlineColor'] = OutlineColor
         end
     end
 end
@@ -1263,7 +1081,7 @@ local FillComponent = Class()
 ESP['Fill'] = FillComponent
 
 function FillComponent:Draw(Esp, On)
-    Paint(self['Refs']['Holder'], self['Refs']['HolderGrad'], On, Esp['FillConfig'], self)
+    Paint(self['Refs']['Holder'], self['Refs']['HolderGrad'], On, Esp['FillConfig'])
 end
 
 local TextComponent = Class()
@@ -1275,7 +1093,7 @@ function TextComponent:New(Refs)
     local Self = Base['New'](self, Refs)
     for _, Key in Centered do
         local Label = Refs[Key]
-        Label:GetPropertyChangedSignal('TextBounds'):Connect(function()
+        Label['Instance']:GetPropertyChangedSignal('TextBounds'):Connect(function()
             FitCentered(Label, Self['Width'] or 0, Self)
         end)
     end
@@ -1294,16 +1112,16 @@ function TextComponent:Draw(Esp, Data)
     end
 
     local NameLabel = Refs['NameText']
-    Set(NameLabel, 'Visible', Values['Names'])
+    NameLabel['Visible'] = Values['Names']
     if Values['Names'] then
-        Update(self, 'NameCol', NameLabel, 'TextColor3', Values['NameColor'])
-        Update(self, 'ShownName', NameLabel, 'Text', Esp:ShownName(Data))
+        NameLabel['Color'] = Values['NameColor']
+        NameLabel['Text'] = Esp:ShownName(Data)
     end
 
     local DistanceLabel = Refs['DistanceText']
-    Set(DistanceLabel, 'Visible', Values['Distance'])
+    DistanceLabel['Visible'] = Values['Distance']
     if Values['Distance'] then
-        Update(self, 'DistCol', DistanceLabel, 'TextColor3', Values['DistanceColor'])
+        DistanceLabel['Color'] = Values['DistanceColor']
         if self['Studs'] ~= Data['Studs'] then
             self['Studs'] = Data['Studs']
             DistanceLabel['Text'] = Data['Studs'] .. ' st'
@@ -1313,10 +1131,10 @@ function TextComponent:Draw(Esp, Data)
     local Tool = Data['Weapon']
     local WeaponOn = Values['Weapon'] and Tool ~= ''
     local WeaponLabel = Refs['WeaponText']
-    Set(WeaponLabel, 'Visible', WeaponOn)
+    WeaponLabel['Visible'] = WeaponOn
     if WeaponOn then
-        Update(self, 'WeaponCol', WeaponLabel, 'TextColor3', Values['WeaponColor'])
-        Update(self, 'Tool', WeaponLabel, 'Text', Tool)
+        WeaponLabel['Color'] = Values['WeaponColor']
+        WeaponLabel['Text'] = Tool
     end
 end
 
@@ -1328,48 +1146,16 @@ local function HeadScale(Part)
     return Mesh and Mesh['MeshType'] == Enum['MeshType']['Head'] and Mesh['Scale']['Y'] or 1
 end
 
-function HeadComponent:Boot(Gui)
+function HeadComponent:Boot(Canvas)
     if self['Root'] then
         return
     end
 
-    local Root = Create('Frame', {
-        ['Parent'] = Gui,
-        ['AnchorPoint'] = Vec2(0.5, 0.5),
-        ['BackgroundTransparency'] = 1,
-        ['BorderSizePixel'] = 0,
-        ['Size'] = FromOffset(50, 50),
-        ['Visible'] = false,
-    })
-    Create('UICorner', { ['Parent'] = Root, ['CornerRadius'] = UDim['new'](1, 0) })
-
-    self['Stroke'] = Create('UIStroke', { ['Parent'] = Root, ['Color'] = White, ['Thickness'] = 1.5 })
-    self['Outline'] = Create('UIStroke', {
-        ['Parent'] = Root,
-        ['ApplyStrokeMode'] = BorderMode,
-        ['BorderOffset'] = UDim['new'](0, -1),
-        ['BorderStrokePosition'] = Enum['BorderStrokePosition']['Outer'],
-        ['Color'] = Black,
-        ['Thickness'] = 3.5,
-        ['ZIndex'] = 0,
-    })
-
-    self['Inner'] = Create(
-        'Frame',
-        { ['Parent'] = Root, ['BackgroundColor3'] = White, ['BorderSizePixel'] = 0, ['Size'] = Dim2(1, 0, 1, 0) }
-    )
-    Create('UICorner', { ['Parent'] = self['Inner'], ['CornerRadius'] = UDim['new'](1, 0) })
-
-    self['Grad'] = Create('UIGradient', {
-        ['Parent'] = self['Inner'],
-        ['Rotation'] = -90,
-        ['Color'] = ColorSequence['new'](Rgb(255, 0, 75)),
-        ['Transparency'] = FillTrans['Full'],
-    })
-
-    self['Root'] = Root
+    self['Root'] = Canvas:Circle({ ['Filled'] = false, ['Thickness'] = 1.5, ['Visible'] = false })
+    self['Inner'] = Canvas:Circle({ ['Parent'] = self['Root'], ['Position'] = Dim2(0.5, 0, 0.5, 0) })
+    self['Grad'] = Canvas:Gradient({ ['Parent'] = self['Inner'] })
     self['IsVisible'] = false
-    table['insert'](self['Items'], Root)
+    table['insert'](self['Items'], self['Root'])
 end
 
 function HeadComponent:Hide()
@@ -1400,7 +1186,7 @@ function HeadComponent:Draw(Esp, On, Data)
         return
     end
 
-    self:Boot(Esp['Gui'])
+    self:Boot(Esp['Canvas'])
 
     if self['Part'] ~= Part then
         self['Part'] = Part
@@ -1410,7 +1196,6 @@ function HeadComponent:Draw(Esp, On, Data)
     local Config, Root, Size = Esp['HeadConfig'], self['Root'], Part['Size']
     local Width = Min(Size['X'], Size['Y']) * self['Scale']
     local Radius = Max(Floor(Width * 0.5 / Z * Esp['PixelScale'] + 0.5), 2)
-    local Diameter = Radius * 2
     X, Y = Floor(X + 0.5), Floor(Y + 0.5)
 
     Update(self, 'IsVisible', Root, 'Visible', true)
@@ -1421,53 +1206,39 @@ function HeadComponent:Draw(Esp, On, Data)
         Root['Position'] = FromOffset(X, Y)
     end
 
-    if self['Diameter'] ~= Diameter then
-        self['Diameter'] = Diameter
-        Root['Size'] = FromOffset(Diameter, Diameter)
-    end
+    Root['Radius'] = Radius
+    self['Inner']['Radius'] = Radius
 
     local Ring = Config['Stroke']
     local Outlined = Ring and Config['Outline'] and true or false
     Data['Ring'] = Ring and Radius
-    Set(self['Stroke'], 'Enabled', Ring and true or false)
-    Set(self['Outline'], 'Enabled', Outlined)
+    Root['Transparency'] = Ring and 0 or 1
+    Root['Outline'] = Outlined
 
     if Ring then
-        Update(self, 'Line', self['Stroke'], 'Color', Ring)
+        Root['Color'] = Ring
     end
     if Outlined then
-        Update(self, 'OutCol', self['Outline'], 'Color', Config['OutlineColor'])
+        Root['OutlineColor'] = Config['OutlineColor']
     end
 
-    Paint(self['Inner'], self['Grad'], Config['Fill'], Config, self)
+    Paint(self['Inner'], self['Grad'], Config['Fill'], Config)
 end
 
 local BarComponent = Class()
 ESP['Bar'] = BarComponent
 
-function BarComponent:New(Back, Fill, Text, Vertical)
+function BarComponent:New(Back, Fill, Grad, Text, Vertical)
     local Self = Base['New'](self)
     Self['Back'] = Back
     Self['Fill'] = Fill
+    Self['Grad'] = Grad
     Self['Text'] = Text
-    Self['Grad'] = Fill:FindFirstChildOfClass('UIGradient')
     Self['Vertical'] = Vertical
-
-    if Text then
-        Text:GetPropertyChangedSignal('TextBounds'):Connect(function()
-            FitAnchored(Text, Self)
-        end)
-    end
-
     return Self
 end
 
 function BarComponent:SetGrad(Config, From, To, Steps)
-    local Gradient = self['Grad']
-    if not Gradient then
-        return
-    end
-
     From = Clamp(From or 0, 0, 1)
     To = Clamp(To or 1, 0, 1)
     if To <= From then
@@ -1499,11 +1270,11 @@ function BarComponent:SetGrad(Config, From, To, Steps)
     end
 
     Points[#Points + 1] = ColorSequenceKeypoint['new'](1, SampleGrad(Colors, Stops, To))
-    Gradient['Color'] = ColorSequence['new'](Points)
+    self['Grad']['Color'] = ColorSequence['new'](Points)
 end
 
 function BarComponent:Draw(On, Percent, Value, Config, Span, Direct)
-    Set(self['Back'], 'Visible', On)
+    self['Back']['Visible'] = On
     Set(self['Back']['Parent'], 'Visible', On)
 
     if not On then
@@ -1537,23 +1308,18 @@ function BarComponent:Draw(On, Percent, Value, Config, Span, Direct)
     end
 
     local Label = self['Text']
-    if not Label then
-        return
-    end
-
     Value = Value or Floor(Percent * 100 + 0.5)
-    Set(Label, 'Visible', Config['Text'] and Value > 0 and Percent < 1)
+    Label['Visible'] = Config['Text'] and Value > 0 and Percent < 1
 
     local Color = Config['TextCol']
     if Config['Dynamic'] and Config['Stops'] then
         Color = SampleGrad(Config['Colors'], Config['Stops'], Vertical and Span > 0 and 1 - Filled / Span or 0)
     end
-    Update(self, 'Col', Label, 'TextColor3', Color)
+    Label['Color'] = Color
 
     if self['Value'] ~= Value then
         self['Value'] = Value
         Label['Text'] = tostring(Value)
-        FitAnchored(Label, self)
     end
 end
 
@@ -1562,28 +1328,23 @@ ESP['Flag'] = FlagComponent
 
 function FlagComponent:New(Refs)
     local Self = Base['New'](self, Refs)
-    Refs['FlagText']['Visible'] = false
     Self['Labels'] = {}
+    Self['Orders'] = {}
     Self['Hold'] = {}
     return Self
 end
 
-function FlagComponent:Label(Name, Order, Color)
-    local Entry = self['Labels'][Name]
-    if not Entry then
-        local FlagLabel = self['Refs']['FlagText']:Clone()
-        FlagLabel['Name'] = '\0'
-        FlagLabel['Text'] = Name
-        FlagLabel['Parent'] = self['Refs']['FlagsHolder']
-        Entry = { ['FlagLabel'] = FlagLabel, ['IsVisible'] = false }
-        self['Labels'][Name] = Entry
+function FlagComponent:Label(Esp, Name, Order, Color)
+    local FlagLabel = self['Labels'][Name]
+    if not FlagLabel then
+        FlagLabel = Esp:Label({ ['Parent'] = self['Refs']['FlagsHolder'], ['Text'] = Name })
+        self['Labels'][Name] = FlagLabel
         table['insert'](self['Items'], FlagLabel)
     end
 
-    local FlagLabel = Entry['FlagLabel']
-    Update(Entry, 'Order', FlagLabel, 'LayoutOrder', Order)
-    Update(Entry, 'Col', FlagLabel, 'TextColor3', Color)
-    Update(Entry, 'IsVisible', FlagLabel, 'Visible', true)
+    Update(self['Orders'], Name, FlagLabel['Instance'], 'LayoutOrder', Order)
+    FlagLabel['Color'] = Color
+    FlagLabel['Visible'] = true
 end
 
 function FlagComponent:Draw(Esp, On, Data)
@@ -1607,10 +1368,9 @@ function FlagComponent:Draw(Esp, On, Data)
         local Stamp = Hold[Name]
         if Active or (Stamp and Now - Stamp < FlagHold) then
             Order += 1
-            self:Label(Name, Order, Color)
+            self:Label(Esp, Name, Order, Color)
         elseif self['Labels'][Name] then
-            local Entry = self['Labels'][Name]
-            Update(Entry, 'IsVisible', Entry['FlagLabel'], 'Visible', false)
+            self['Labels'][Name]['Visible'] = false
         end
     end
 end
@@ -1666,7 +1426,7 @@ function SkeletonComponent:Draw(Esp, On, Data)
     if not self['Pairs'] then
         self['Pairs'] = table['create'](BoneMax)
         for I = 1, BoneMax do
-            self['Pairs'][I] = NewPair(Esp['LineParent'])
+            self['Pairs'][I] = NewPair(Esp['LineCanvas'])
         end
     end
 
@@ -1794,7 +1554,7 @@ function TracerComponent:Draw(Esp, On, Data)
         return
     end
 
-    self['Pair'] = self['Pair'] or NewPair(Esp['LineParent'])
+    self['Pair'] = self['Pair'] or NewPair(Esp['LineCanvas'])
 
     local Values = Esp['Values']
     local X2 = Data['X'] + Data['W'] * 0.5
@@ -1831,7 +1591,7 @@ function LookComponent:Draw(Esp, On, Data)
         return
     end
 
-    self['Pair'] = self['Pair'] or NewPair(Esp['LineParent'])
+    self['Pair'] = self['Pair'] or NewPair(Esp['LineCanvas'])
     DrawPair(
         self['Pair'],
         X1,
@@ -1847,7 +1607,7 @@ end
 
 -- // Player object
 local Lazy = { 'Skeleton', 'Highlighter', 'Head', 'Trace', 'Look' }
-local Templated = { 'Box', 'Fill', 'Text', 'Health', 'Armor', 'Flag' }
+local Built = { 'Box', 'Fill', 'Text', 'Health', 'Armor', 'Flag' }
 
 local PlayerObject = {}
 PlayerObject['__index'] = PlayerObject
@@ -1879,28 +1639,14 @@ function PlayerObject:Boot(Esp)
         return
     end
 
-    local Root, Lookup = CloneTree(Esp['Template'])
-    Root['Visible'] = false
-    Root['Parent'] = Esp['Gui']
-    self['Root'] = Root
-
-    local Refs = {}
-    for Key, Object in Esp['TemplateRefs'] do
-        if type(Object) == 'table' then
-            Refs[Key] = {}
-            for I, Item in Object do
-                Refs[Key][I] = Lookup[Item]
-            end
-        else
-            Refs[Key] = Lookup[Object]
-        end
-    end
-
+    local Refs = Esp:Build()
+    self['Root'] = Refs['Holder']
     self['Box'] = BoxComponent:New(Refs)
     self['Fill'] = FillComponent:New(Refs)
     self['Text'] = TextComponent:New(Refs)
-    self['Health'] = BarComponent:New(Refs['HealthBack'], Refs['HealthBar'], Refs['HealthText'], true)
-    self['Armor'] = BarComponent:New(Refs['ArmorBack'], Refs['ArmorBar'], Refs['ArmorText'], false)
+    self['Health'] =
+        BarComponent:New(Refs['HealthBack'], Refs['HealthBar'], Refs['HealthGrad'], Refs['HealthText'], true)
+    self['Armor'] = BarComponent:New(Refs['ArmorBack'], Refs['ArmorBar'], Refs['ArmorGrad'], Refs['ArmorText'], false)
     self['Flag'] = FlagComponent:New(Refs)
     self['Ready'] = true
 end
@@ -2062,7 +1808,7 @@ function PlayerObject:Kill()
     end
 
     if self['Ready'] then
-        for _, Key in Templated do
+        for _, Key in Built do
             self[Key]:Kill()
         end
         self['Root']:Destroy()
@@ -2309,21 +2055,8 @@ function ESP:RemovePlayer(Player)
 end
 
 function ESP:Boot()
-    if self['Gui'] then
-        return
-    end
-
-    self['Gui'] = Create('ScreenGui', {
-        ['ResetOnSpawn'] = false,
-        ['IgnoreGuiInset'] = true,
-        ['ZIndexBehavior'] = Enum['ZIndexBehavior']['Sibling'],
-        ['DisplayOrder'] = 1,
-        ['Parent'] = GuiParent,
-    })
-
-    self['Template'], self['TemplateRefs'] = self:Build()
-    self['Template']['Visible'] = false
-    self['Template']['Parent'] = self['Gui']
+    self['Canvas'] = self['Canvas']
+        or DrawingLibrary['new']({ ['Name'] = '\0', ['DisplayOrder'] = 1, ['Parent'] = GuiParent })
 end
 
 function ESP:Configs()
@@ -2382,11 +2115,9 @@ function ESP:Unload()
         self:RemovePlayer(Player)
     end
 
-    if self['Gui'] then
-        self['Gui']:Destroy()
-        self['Gui'] = nil
-        self['Template'] = nil
-        self['TemplateRefs'] = nil
+    if self['Canvas'] then
+        self['Canvas']:Destroy()
+        self['Canvas'] = nil
     end
 
     table['clear'](self['Values'])
@@ -2444,20 +2175,12 @@ local Preview = setmetatable({ ['Highlighter'] = FakeHighlight }, { ['__index'] 
 Preview['__index'] = Preview
 
 function ESP:CreatePreview(Viewport)
-    local Overlay = Create('Frame', {
-        ['Parent'] = Viewport,
-        ['BackgroundTransparency'] = 1,
-        ['BorderSizePixel'] = 0,
-        ['ClipsDescendants'] = true,
-        ['Size'] = Dim2(1, 0, 1, 0),
-    })
-
+    local Canvas = DrawingLibrary['new']({ ['Name'] = '\0', ['Parent'] = Viewport })
     local Self = setmetatable(
-        { ['Viewport'] = Viewport, ['Gui'] = Overlay, ['LineParent'] = Overlay, ['Values'] = {}, ['Saved'] = {} },
+        { ['Viewport'] = Viewport, ['Canvas'] = Canvas, ['LineCanvas'] = Canvas, ['Values'] = {}, ['Saved'] = {} },
         Preview
     )
     Self:Configs()
-    Self['Template'], Self['TemplateRefs'] = Self:Build()
     return Self
 end
 
@@ -2546,8 +2269,7 @@ end
 
 function Preview:Destroy()
     self:SetModel(nil)
-    self['Template']:Destroy()
-    self['Gui']:Destroy()
+    self['Canvas']:Destroy()
 end
 
 ESP:Init()

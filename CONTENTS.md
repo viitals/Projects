@@ -14,6 +14,14 @@ Find a signal's connections with getconnections and disable them, with a restore
 local ConnectionManager = loadstring(game:HttpGet('https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/ConnectionManager/ConnectionManager.lua'))()
 ```
 
+### [Drawing](Libraries/Drawing)
+
+Lines, boxes, circles, text and images on screen, made of normal Roblox GUI objects and removed with one call.
+
+```lua
+local DrawingLibrary = loadstring(game:HttpGet('https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua'))()
+```
+
 ### [Esp](Libraries/Esp)
 
 Boxes, names, health bars, skeletons, tracers and more on every other player, each one turned on with a flag.
