@@ -217,24 +217,24 @@ local FillableDefaults = Merge(PaintDefaults, { ['Filled'] = true, ['Thickness']
 local function RefreshLine(Self)
     local Values, Object = Self['Values'], Self['Instance']
     local From, To, Thickness = Values['From'], Values['To'], Values['Thickness']
-    local X1, Y1, X2, Y2 = Floor(From.X), Floor(From.Y), Floor(To.X), Floor(To.Y)
-    local DX, DY = X2 - X1, Y2 - Y1
+    local DX, DY = To.X - From.X, To.Y - From.Y
+    local CX, CY = (From.X + To.X) * 0.5 + 0.5, (From.Y + To.Y) * 0.5 + 0.5
 
-    if Abs(DX) <= 1 or Abs(DY) <= 1 then
+    if Min(Abs(DX), Abs(DY)) <= 0.5 then
         local Half = Floor(Thickness / 2)
+        local Long = Floor(Max(Abs(DX), Abs(DY)) + 0.5)
         local Steep = Abs(DY) >= Abs(DX)
         Object.AnchorPoint = Zero
         Object.Rotation = 0
-        Object.Position = Steep and FromOffset(X1 - Half, Min(Y1, Y2) - Half)
-            or FromOffset(Min(X1, X2) - Half, Y1 - Half)
-        Object.Size = Steep and FromOffset(Thickness, Abs(DY) + 1 + Half * 2)
-            or FromOffset(Abs(DX) + 1 + Half * 2, Thickness)
+        Object.Position = Steep and FromOffset(Floor(CX) - Half, Floor(CY - Long * 0.5) - Half)
+            or FromOffset(Floor(CX - Long * 0.5) - Half, Floor(CY) - Half)
+        Object.Size = Steep and FromOffset(Thickness, Long + 1 + Half * 2)
+            or FromOffset(Long + 1 + Half * 2, Thickness)
         return
     end
 
     local Length = Floor(Sqrt(DX * DX + DY * DY) + 0.5) + Thickness
-    local CX, CY = (X1 + X2) * 0.5 + 0.5, (Y1 + Y2) * 0.5 + 0.5
-    local PX, PY = Floor(CX), Floor(CY)
+    local PX, PY = Floor(CX + 0.5), Floor(CY + 0.5)
 
     Object.Position = FromOffset(PX, PY)
     Object.Size = FromOffset(Length, Thickness)
@@ -357,10 +357,11 @@ local Kinds = {
         ['Join'] = Enum.LineJoinMode.Miter,
         ['Base'] = { ['BackgroundColor3'] = White, ['BorderSizePixel'] = 0 },
         ['Refresh'] = { [RefreshLine] = true, [RefreshShape] = true },
-        ['Defaults'] = Merge(
-            Merge(CommonDefaults, PaintDefaults),
-            { ['From'] = Zero, ['To'] = Zero, ['Thickness'] = 1 }
-        ),
+        ['Defaults'] = Merge(Merge(CommonDefaults, PaintDefaults), {
+            ['From'] = Zero,
+            ['To'] = Zero,
+            ['Thickness'] = 1,
+        }),
         ['Setters'] = Merge(Merge(Common, Shape), {
             ['From'] = Queue(RefreshLine),
             ['To'] = Queue(RefreshLine),

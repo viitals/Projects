@@ -66,11 +66,7 @@ local Ragdolled = {
 -- // Drawing
 local DrawingLib
 for _ = 1, 8 do
-    local Ok, Source = pcall(
-        game['HttpGet'],
-        game,
-        'https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua'
-    )
+    local Ok, Source = pcall(game['HttpGet'], game, 'https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua')
     local Chunk = Ok and loadstring(Source)
     DrawingLib = Chunk and Chunk()
     if DrawingLib then
@@ -481,15 +477,12 @@ local function LoadFont()
         writefile(TtfPath, SnapAdvances(Source))
     end
 
-    writefile(
-        JsonPath,
-        HttpService:JSONEncode({
-            ['name'] = 'fs Tahoma Bold 8px',
-            ['faces'] = {
-                { ['name'] = 'Regular', ['weight'] = 400, ['style'] = 'normal', ['assetId'] = getcustomasset(TtfPath) },
-            },
-        })
-    )
+    writefile(JsonPath, HttpService:JSONEncode({
+        ['name'] = 'fs Tahoma Bold 8px',
+        ['faces'] = {
+            { ['name'] = 'Regular', ['weight'] = 400, ['style'] = 'normal', ['assetId'] = getcustomasset(TtfPath) },
+        },
+    }))
 
     local Url = getcustomasset(JsonPath)
     getgenv()['CustomFontUrl'] = Url
@@ -841,10 +834,11 @@ function ESP:Build()
         ['VerticalFlex'] = Enum['UIFlexAlignment']['Fill'],
     })
 
-    Create(
-        'UIPadding',
-        { ['Parent'] = Left, ['PaddingBottom'] = UDim['new'](0, 1), ['PaddingTop'] = UDim['new'](0, 1) }
-    )
+    Create('UIPadding', {
+        ['Parent'] = Left,
+        ['PaddingBottom'] = UDim['new'](0, 1),
+        ['PaddingTop'] = UDim['new'](0, 1),
+    })
 
     local BarHolder =
         Group({ ['Parent'] = Left, ['AutomaticSize'] = Enum['AutomaticSize']['X'], ['Size'] = Dim2(0, 5, 1, 0) })
@@ -1448,6 +1442,8 @@ function SkeletonComponent:Draw(Esp, On, Data)
         Y[1] += DY * Cut
     end
 
+    local Color = Values['SkeletonColor']
+    local Outline, OutlineColor = Values['SkeletonOutline'], Values['SkeletonOutlineColor']
     for I = 1, BoneMax do
         local Bone = Bones[I]
         local From, To
@@ -1456,17 +1452,7 @@ function SkeletonComponent:Draw(Esp, On, Data)
         end
 
         if Bone and Seen[From] and Seen[To] then
-            DrawPair(
-                Pairs[I],
-                X[From],
-                Y[From],
-                X[To],
-                Y[To],
-                Values['SkeletonColor'],
-                1,
-                Values['SkeletonOutline'],
-                Values['SkeletonOutlineColor']
-            )
+            DrawPair(Pairs[I], X[From], Y[From], X[To], Y[To], Color, 1, Outline, OutlineColor)
         else
             HidePair(Pairs[I])
         end
@@ -1556,17 +1542,9 @@ function TracerComponent:Draw(Esp, On, Data)
     local Values = Esp['Values']
     local X2 = Data['HipX'] or Data['X'] + Data['W'] * 0.5
     local Y2 = Data['HipY'] or Data['Y'] + Data['H'] * 0.5
-    DrawPair(
-        self['Pair'],
-        Esp['FromX'],
-        Esp['FromY'],
-        X2,
-        Y2,
-        Values['TracerColor'],
-        Values['TracerThickness'],
-        Values['TracerOutline'],
-        Values['TracerOutlineColor']
-    )
+    local Color, Thickness = Values['TracerColor'], Values['TracerThickness']
+    local Outline, OutlineColor = Values['TracerOutline'], Values['TracerOutlineColor']
+    DrawPair(self['Pair'], Esp['FromX'], Esp['FromY'], X2, Y2, Color, Thickness, Outline, OutlineColor)
 end
 
 local LookComponent = Class(SingleLine)
@@ -1589,17 +1567,10 @@ function LookComponent:Draw(Esp, On, Data)
     end
 
     self['Pair'] = self['Pair'] or NewPair(Esp['LineCanvas'])
-    DrawPair(
-        self['Pair'],
-        X1,
-        Y1,
-        X2,
-        Y2,
-        Values['LookColor'],
-        Values['LookThickness'],
-        Values['LookOutline'],
-        Values['LookOutlineColor']
-    )
+
+    local Color, Thickness = Values['LookColor'], Values['LookThickness']
+    local Outline, OutlineColor = Values['LookOutline'], Values['LookOutlineColor']
+    DrawPair(self['Pair'], X1, Y1, X2, Y2, Color, Thickness, Outline, OutlineColor)
 end
 
 -- // Player object
@@ -1782,14 +1753,8 @@ function PlayerObject:Render(Esp, Data, MenuOpen)
     self['Box']:Draw(Esp, Values['Boxes'], Data)
     self['Fill']:Draw(Esp, Values['Fill'])
     self['Text']:Draw(Esp, Data)
-    self['Health']:Draw(
-        Values['Healthbar'],
-        Data['Health'],
-        Data['HealthValue'],
-        Esp['HealthConfig'],
-        H - 2,
-        Data['HealthDirect']
-    )
+    local Percent, Value, Direct = Data['Health'], Data['HealthValue'], Data['HealthDirect']
+    self['Health']:Draw(Values['Healthbar'], Percent, Value, Esp['HealthConfig'], H - 2, Direct)
     self['Armor']:Draw(Values['Armorbar'], 1, 100, Esp['ArmorConfig'], W - 2)
     self['Flag']:Draw(Esp, Values['EspFlags'], Data)
     self['Head']:Draw(Esp, Values['Head'], Data)
@@ -2084,24 +2049,15 @@ function ESP:Init(ExtFlags)
     end
 
     local Connections = self['Connections']
-    table['insert'](
-        Connections,
-        Players['PlayerAdded']:Connect(function(Player)
-            self:AddPlayer(Player)
-        end)
-    )
-    table['insert'](
-        Connections,
-        Players['PlayerRemoving']:Connect(function(Player)
-            self:RemovePlayer(Player)
-        end)
-    )
-    table['insert'](
-        Connections,
-        RunService['Heartbeat']:Connect(function()
-            self:Step()
-        end)
-    )
+    table['insert'](Connections, Players['PlayerAdded']:Connect(function(Player)
+        self:AddPlayer(Player)
+    end))
+    table['insert'](Connections, Players['PlayerRemoving']:Connect(function(Player)
+        self:RemovePlayer(Player)
+    end))
+    table['insert'](Connections, RunService['Heartbeat']:Connect(function()
+        self:Step()
+    end))
 
     return self
 end
@@ -2179,10 +2135,13 @@ Preview['__index'] = Preview
 
 function ESP:CreatePreview(Viewport)
     local Canvas = DrawingLib['new']({ ['Name'] = '\0', ['Parent'] = Viewport })
-    local Self = setmetatable(
-        { ['Viewport'] = Viewport, ['Canvas'] = Canvas, ['LineCanvas'] = Canvas, ['Values'] = {}, ['Saved'] = {} },
-        Preview
-    )
+    local Self = setmetatable({
+        ['Viewport'] = Viewport,
+        ['Canvas'] = Canvas,
+        ['LineCanvas'] = Canvas,
+        ['Values'] = {},
+        ['Saved'] = {},
+    }, Preview)
     Self:Configs()
     return Self
 end
@@ -2247,10 +2206,11 @@ function Preview:SetModel(Model, Camera)
 
     self['Camera'] = Camera
     if Model and Camera then
-        self['Target'] = PlayerObject:New(
-            { ['Name'] = LocalPlayer['Name'], ['DisplayName'] = LocalPlayer['DisplayName'], ['Character'] = Model },
-            self
-        )
+        self['Target'] = PlayerObject:New({
+            ['Name'] = LocalPlayer['Name'],
+            ['DisplayName'] = LocalPlayer['DisplayName'],
+            ['Character'] = Model,
+        }, self)
     end
 end
 

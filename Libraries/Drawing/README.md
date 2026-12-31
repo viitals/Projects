@@ -262,7 +262,8 @@ A property the object doesn't have throws an error with its name, like `Colour i
 
 - `Transparency` runs the other way from the executor's `Drawing`, where `1` is solid.
 - On a canvas inside a GUI object, anything with a `ZIndex` of `0` or lower draws behind its parent's fill. Keep it at `1` or higher there.
-- `Vector2` positions and sizes drop to whole pixels on everything but triangles.
+- `Vector2` positions and sizes drop to whole pixels on everything but lines and triangles.
+- A line within half a pixel of straight up or straight across is drawn straight, on whole pixels, so it stays sharp.
 - With an outline on an unfilled shape, the outline runs behind the edge too. Once the shape is see-through, you see it through the edge.
 - A see-through triangle shows a faint line where its two halves overlap.
 - Everything here is a GUI and sorts with other ScreenGuis. The executor's `Drawing` is separate, so `ZIndex` doesn't order one against the other.
