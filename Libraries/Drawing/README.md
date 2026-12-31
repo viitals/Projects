@@ -264,6 +264,7 @@ A property the object doesn't have throws an error with its name, like `Colour i
 - On a canvas inside a GUI object, anything with a `ZIndex` of `0` or lower draws behind its parent's fill. Keep it at `1` or higher there.
 - `Vector2` positions and sizes drop to whole pixels on everything but lines and triangles.
 - A line within half a pixel of straight up or straight across is drawn straight, on whole pixels, so it stays sharp.
+- Roblox draws a rotated square about 1px bigger than its size. Lines make up for that, so they look equally thick at any angle, but squares don't.
 - With an outline on an unfilled shape, the outline runs behind the edge too. Once the shape is see-through, you see it through the edge.
 - A see-through triangle shows a faint line where its two halves overlap.
 - Everything here is a GUI and sorts with other ScreenGuis. The executor's `Drawing` is separate, so `ZIndex` doesn't order one against the other.

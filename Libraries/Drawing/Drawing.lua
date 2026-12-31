@@ -18,6 +18,7 @@ local Clamp = math.clamp
 local White = Color3.fromRGB(255, 255, 255)
 local Black = Color3.fromRGB(0, 0, 0)
 local Zero = Vec2(0, 0)
+local Centered = Vec2(0.5, 0.5)
 
 -- // Helpers
 local function Create(Class, Name, Props)
@@ -51,6 +52,11 @@ end
 
 local function ToFade(Value)
     return type(Value) == 'number' and NumberSequence.new(Value) or Value
+end
+
+local function GetArea(Object)
+    local Size = Object.AbsoluteSize
+    return Size.X > 0 and Size.Y > 0 and Size or Vec2(1000, 1000)
 end
 
 -- // Setters
@@ -233,13 +239,21 @@ local function RefreshLine(Self)
         return
     end
 
-    local Length = Floor(Sqrt(DX * DX + DY * DY) + 0.5) + Thickness
-    local PX, PY = Floor(CX + 0.5), Floor(CY + 0.5)
+    local Holder = Values['Parent'] ~= Self['Canvas'] and Object.Parent
+    local Area = Holder and Holder:IsA('GuiBase2d') and GetArea(Holder) or Self['Canvas']['Area']
+    local Extra = Values['Outline'] and 0 or 0.6
+    local Length = Sqrt(DX * DX + DY * DY) + Thickness - Extra
+    local High = Max(Thickness - Extra, 0)
 
-    Object.Position = FromOffset(PX, PY)
-    Object.Size = FromOffset(Length, Thickness)
-    Object.AnchorPoint = Vec2(0.5 - (CX - PX) / Length, 0.5 - (CY - PY) / Thickness)
+    Object.AnchorPoint = Centered
+    Object.Position = UDim2.new(CX % 1 / Area.X, Floor(CX), CY % 1 / Area.Y, Floor(CY))
+    Object.Size = UDim2.new(Length % 1 / Area.X, Floor(Length), High % 1 / Area.Y, Floor(High))
     Object.Rotation = Deg(Atan2(DY, DX))
+end
+
+local function RefreshLineOutline(Self)
+    RefreshShape(Self)
+    RefreshLine(Self)
 end
 
 -- // Text
@@ -366,6 +380,7 @@ local Kinds = {
             ['From'] = Queue(RefreshLine),
             ['To'] = Queue(RefreshLine),
             ['Thickness'] = Queue(RefreshLine),
+            ['Outline'] = Queue(RefreshLineOutline),
         }),
     },
     ['Square'] = {
@@ -603,7 +618,11 @@ function DrawingLib.new(Options)
     end
 
     Object.Parent = Parent
-    return setmetatable({ ['Name'] = Name, ['Instance'] = Object }, Canvas)
+    local Self = setmetatable({ ['Name'] = Name, ['Instance'] = Object, ['Area'] = GetArea(Object) }, Canvas)
+    Object:GetPropertyChangedSignal('AbsoluteSize'):Connect(function()
+        Self['Area'] = GetArea(Object)
+    end)
+    return Self
 end
 
 -- // Return
