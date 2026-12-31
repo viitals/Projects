@@ -43,7 +43,7 @@ ESP.Flags['Skeletons'] = true
 | Skeletons | `Skeletons` | Bone lines that follow the real joints on R15 and R6, at any rig scale |
 | Head | `Head` | A circle sized to the head, with an optional fill |
 | Highlights | `Highlights` | A Roblox Highlight on their character |
-| Tracers | `Tracers` | A line from the screen to the player |
+| Tracers | `Tracers` | A line from the screen to the player. It ends at the hips when `Skeletons` is on, and in the middle of the box when it's off |
 | Look | `Look` | A line showing which way they're facing |
 
 ### How it works

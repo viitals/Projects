@@ -233,6 +233,7 @@ local Toe = Vec3(0, -0.25, -0.45)
 
 local Rigs = {
     ['R15'] = {
+        ['Hip'] = 4,
         ['Nodes'] = {
             { 'Head', Centre },
             { 'Head', 'Neck' },
@@ -274,6 +275,7 @@ local Rigs = {
         },
     },
     ['R6'] = {
+        ['Hip'] = 3,
         ['Nodes'] = {
             { 'Head', Centre },
             { 'Torso', Vec3(0, 0.4, 0) },
@@ -1406,6 +1408,8 @@ function SkeletonComponent:Build(Char, Now)
 end
 
 function SkeletonComponent:Draw(Esp, On, Data)
+    Data['HipX'], Data['HipY'] = nil, nil
+
     if not On then
         self:Hide()
         return
@@ -1429,6 +1433,11 @@ function SkeletonComponent:Draw(Esp, On, Data)
         else
             Seen[I] = false
         end
+    end
+
+    local Hip = self['Rig']['Hip']
+    if Seen[Hip] then
+        Data['HipX'], Data['HipY'] = X[Hip], Y[Hip]
     end
 
     local Ring = Data['Ring']
@@ -1545,8 +1554,8 @@ function TracerComponent:Draw(Esp, On, Data)
     self['Pair'] = self['Pair'] or NewPair(Esp['LineCanvas'])
 
     local Values = Esp['Values']
-    local X2 = Data['X'] + Data['W'] * 0.5
-    local Y2 = Data['Y'] + Data['H'] * 0.5
+    local X2 = Data['HipX'] or Data['X'] + Data['W'] * 0.5
+    local Y2 = Data['HipY'] or Data['Y'] + Data['H'] * 0.5
     DrawPair(
         self['Pair'],
         Esp['FromX'],
