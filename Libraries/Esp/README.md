@@ -8,7 +8,7 @@ Draws boxes, names, health bars, skeletons, tracers and more over every other pl
 local ESP = loadstring(game:HttpGet('https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Esp/Esp.lua'))()
 ```
 
-It loads the [Drawing](../Drawing) library by itself, so there's nothing else to add. If your script draws things too, use `ESP.Drawing` instead of loading it a second time. It starts itself as soon as it loads. It tracks players joining and leaving, and it redraws every frame on `Heartbeat`. Nothing shows until you turn on `Enabled`.
+It loads the [Drawing](../Drawing) library by itself, so there's nothing else to add. If your script draws things too, use `ESP.Drawing` instead of loading it a second time. If you've already loaded it, pass it in and it won't be downloaded again: `loadstring(Source)(DrawingLib)`. It starts itself as soon as it loads. It tracks players joining and leaving, and it redraws every frame on `Heartbeat`. Nothing shows until you turn on `Enabled`.
 
 ### Example
 

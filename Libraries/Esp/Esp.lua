@@ -64,8 +64,8 @@ local Ragdolled = {
 }
 
 -- // Drawing
-local DrawingLib
-for _ = 1, 8 do
+local DrawingLib = ...
+for _ = 1, DrawingLib and 0 or 8 do
     local Ok, Source = pcall(game['HttpGet'], game, 'https://raw.githubusercontent.com/viitals/Projects/refs/heads/main/Libraries/Drawing/Drawing.lua')
     local Chunk = Ok and loadstring(Source)
     DrawingLib = Chunk and Chunk()
