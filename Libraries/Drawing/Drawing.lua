@@ -128,9 +128,18 @@ local function GetStroke(Self, Key, Props)
     return Self[Key]
 end
 
+local function Widen(Width)
+    return Max(Width, Min(Width, 1) * 1.5)
+end
+
 local function RefreshShape(Self)
     local Values = Self['Values']
     local Filled, Thickness, Edge = Values['Filled'] ~= false, Values['Thickness'], Values['OutlineThickness']
+    if Self['Kind']['Curved'] then
+        Thickness = Widen(Thickness)
+        Edge = Filled and Widen(Edge) or Edge
+    end
+
     local Object, LineStroke = Self['Instance'], Self['LineStroke']
 
     Object.BackgroundTransparency = Filled and Values['Transparency'] or 1
@@ -393,6 +402,7 @@ local Kinds = {
     },
     ['Circle'] = {
         ['Class'] = 'Frame',
+        ['Curved'] = true,
         ['Join'] = Enum.LineJoinMode.Round,
         ['Base'] = { ['AnchorPoint'] = Vec2(0.5, 0.5), ['BackgroundColor3'] = White, ['BorderSizePixel'] = 0 },
         ['Build'] = function(Self)
