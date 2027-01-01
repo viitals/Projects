@@ -77,6 +77,7 @@ end
 
 -- // Library
 local ESP = {
+    ['Drawing'] = DrawingLib,
     ['Objects'] = {},
     ['Connections'] = {},
     ['Values'] = {},

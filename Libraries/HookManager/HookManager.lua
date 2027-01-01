@@ -67,19 +67,18 @@ local function HookTarget(self, Target, Handler)
 
     local function RawClosure(...)
         local Hook = self['Hooks'][Target]
-        local Args = table['pack'](...)
 
         if not Hook or not Hook['Enabled'] then
-            return CallRoot(Unpack(Args))
+            return CallRoot(...)
         end
 
-        local Success, Value, Force = pcall(Handler, Args['n'], CallRoot, Unpack(Args))
+        local Success, Value, Force = pcall(Handler, select('#', ...), CallRoot, ...)
 
         if Success and Force then
             return Value
         end
 
-        return CallRoot(Unpack(Args))
+        return CallRoot(...)
     end
 
     local HookedClosure = newcclosure(RawClosure)
@@ -141,19 +140,18 @@ function HookLibrary:Hook(Name, Handler)
 
     local function RawClosure(...)
         local Hook = self['Hooks'][Name]
-        local Args = table['pack'](...)
 
         if not Hook or not Hook['Enabled'] then
-            return CallRoot(Unpack(Args))
+            return CallRoot(...)
         end
 
-        local Success, Value, Force = pcall(Handler, Args['n'], CallRoot, Unpack(Args))
+        local Success, Value, Force = pcall(Handler, select('#', ...), CallRoot, ...)
 
         if Success and Force then
             return Value
         end
 
-        return CallRoot(Unpack(Args))
+        return CallRoot(...)
     end
 
     local HookedClosure = newcclosure(RawClosure)
