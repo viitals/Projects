@@ -1903,7 +1903,8 @@ function ESP:Pack()
     local Colors = Health['Colors']
 
     if Colors[1] ~= High or Colors[2] ~= Mid or Colors[4] ~= Low then
-        Colors[1], Colors[2], Colors[3], Colors[4] = High, Mid, Rgb(255, 120, 0), Low
+        local Stock = Mid == Rgb(255, 230, 0) and Low == Rgb(255, 40, 40)
+        Colors[1], Colors[2], Colors[3], Colors[4] = High, Mid, Stock and Rgb(255, 120, 0) or Mid:Lerp(Low, 0.5), Low
         Health['Stamp'] += 1
     end
 
