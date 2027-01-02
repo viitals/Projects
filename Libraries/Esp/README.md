@@ -72,6 +72,7 @@ These are the defaults. Every color flag takes a `Color3`.
 | `NameType` | `'Both'` | `'Display'`, `'Username'`, `'Both'` |
 | `BoxType` | `'2D'` | `'2D'` for a full box, anything else for corners |
 | `BoxDynamic` | `false` | |
+| `BoxGradient` | `false` | Fades the box from `BoxColor` at the top to `BoxGradientColor` at the bottom. Full boxes only |
 | `FillType` | `'Full'` | `'Full'`, `'Half'` |
 | `FillHalf` | `'Top'` | `'Top'`, `'Bottom'` |
 | `FillTransparency` | `0.5` | |
@@ -92,7 +93,7 @@ These are the defaults. Every color flag takes a `Color3`.
 | `LookLength` / `LookThickness` | `3` / `1` | |
 | `LookOutline` | `true` | |
 
-Color flags: `NameColor`, `BoxColor`, `BoxOutlineColor`, `FillColor`, `HeadColor`, `HeadFillColor`, `HeadOutlineColor`, `HealthTextColor`, `ArmorColor`, `DistanceColor`, `WeaponColor`, `FlagColor`, `SkeletonColor`, `SkeletonOutlineColor`, `HighlightFill`, `HighlightOutlineColor`, `TracerColor`, `TracerOutlineColor`, `LookColor`, `LookOutlineColor`.
+Color flags: `NameColor`, `BoxColor`, `BoxOutlineColor`, `BoxGradientColor`, `FillColor`, `HeadColor`, `HeadFillColor`, `HeadOutlineColor`, `HealthTextColor`, `ArmorColor`, `DistanceColor`, `WeaponColor`, `FlagColor`, `SkeletonColor`, `SkeletonOutlineColor`, `HighlightFill`, `HighlightOutlineColor`, `TracerColor`, `TracerOutlineColor`, `LookColor`, `LookOutlineColor`.
 
 ### Hooking it up to a UI
 
@@ -134,7 +135,7 @@ game:GetService('RunService').RenderStepped:Connect(function()
 end)
 ```
 
-The preview animates its health bar and always shows a state flag, so you can see what they look like. Call `Preview:Destroy()` when you're done with it.
+The preview animates its health bar and always shows a state flag, so you can see what they look like. Highlights don't show in it, so the model keeps its own colors. Call `Preview:Destroy()` when you're done with it.
 
 ### API
 

@@ -95,6 +95,8 @@ local ESP = {
         ['BoxType'] = '2D',
         ['BoxDynamic'] = false,
         ['BoxColor'] = White,
+        ['BoxGradient'] = false,
+        ['BoxGradientColor'] = Rgb(90, 90, 90),
         ['BoxOutlineColor'] = Black,
         ['Fill'] = false,
         ['FillColor'] = White,
@@ -159,6 +161,7 @@ local ESP = {
 }
 
 -- // Lookups
+local BoxShade = ColorSequence['new'](White, Rgb(199, 199, 199))
 local FillTrans = {
     ['Full'] = NumberSequence['new']({
         NumberSequenceKeypoint['new'](0, 0),
@@ -817,7 +820,7 @@ function ESP:Build()
 
     -- // Box
     local Box = OutlinedBox(Canvas, Holder)
-    Canvas:Gradient({ ['Parent'] = Box, ['Color'] = ColorSequence['new'](White, Rgb(199, 199, 199)) })
+    local BoxGrad = Canvas:Gradient({ ['Parent'] = Box, ['Color'] = BoxShade })
 
     -- // Left (health)
     local Left = Group({
@@ -973,6 +976,7 @@ function ESP:Build()
 
     return {
         ['Box'] = Box,
+        ['BoxGrad'] = BoxGrad,
         ['Corners'] = Corners,
         ['Edges'] = Edges,
         ['Holder'] = Holder,
@@ -1045,9 +1049,12 @@ function BoxComponent:Draw(Esp, On, Data)
     end
 
     local Color, OutlineColor = Values['BoxColor'], Values['BoxOutlineColor']
-    if self['Col'] ~= Color then
-        self['Col'] = Color
-        Refs['Box']['Color'] = Color
+    local Second = Values['BoxGradient'] and Values['BoxGradientColor'] or nil
+    if self['Col'] ~= Color or self['Second'] ~= Second then
+        self['Col'], self['Second'] = Color, Second
+        Refs['Box']['Color'] = Second and White or Color
+        Refs['BoxGrad']['Color'] = Second and ColorSequence['new'](Color, Second) or BoxShade
+        Refs['BoxGrad']['Rotation'] = Second and 90 or 0
         for _, Edge in Refs['Edges'] do
             Edge['Color'] = Color
         end
@@ -2089,50 +2096,13 @@ function ESP:Unload()
 end
 
 -- // Menu preview
-local FakeHighlight = Class()
+local NoHighlight = Class()
 
-function FakeHighlight:Hide()
-    local Tinted = self['Tinted']
-    if not Tinted then
-        return
-    end
+function NoHighlight:Hide() end
+function NoHighlight:Kill() end
+function NoHighlight:Draw() end
 
-    for Part, Original in Tinted do
-        Part['Color'] = Original
-    end
-
-    self['Tinted'] = nil
-    self['Char'] = nil
-end
-
-FakeHighlight['Kill'] = FakeHighlight['Hide']
-
-function FakeHighlight:Draw(Esp, On, Char)
-    if not On or not Char then
-        self:Hide()
-        return
-    end
-
-    local Values = Esp['Values']
-    local Fill = Values['HighlightFill']
-    local Mix = 1 - Values['HighlightFillTransparency']
-    if self['Char'] == Char and self['Fill'] == Fill and self['Mix'] == Mix then
-        return
-    end
-
-    self:Hide()
-    self['Char'], self['Fill'], self['Mix'] = Char, Fill, Mix
-    self['Tinted'] = {}
-
-    for _, Part in Char:GetDescendants() do
-        if Part:IsA('BasePart') then
-            self['Tinted'][Part] = Part['Color']
-            Part['Color'] = Part['Color']:Lerp(Fill, Mix)
-        end
-    end
-end
-
-local Preview = setmetatable({ ['Highlighter'] = FakeHighlight }, { ['__index'] = ESP })
+local Preview = setmetatable({ ['Highlighter'] = NoHighlight }, { ['__index'] = ESP })
 Preview['__index'] = Preview
 
 function ESP:CreatePreview(Viewport)
