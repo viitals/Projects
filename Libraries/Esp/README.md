@@ -45,6 +45,7 @@ ESP.Flags['Skeletons'] = true
 | Highlights | `Highlights` | A Roblox Highlight on their character |
 | Tracers | `Tracers` | A line from the screen to the player. It ends at the hips when `Skeletons` is on, and in the middle of the box when it's off |
 | Look | `Look` | A line showing which way they're facing |
+| Arrows | `Arrows` | Arrows around the middle of the screen that point at players who are off it |
 
 ### How it works
 
@@ -58,7 +59,7 @@ ESP.Flags['Skeletons'] = true
 - **Ragdolls are detected** from the humanoid state, but sitting players and players welded to a seat don't count as ragdolled.
 - **The font** is Tahoma Bold 8px. The first time it runs, it downloads the font into `Esp/Fonts` in your executor's workspace folder and reuses it after that.
 - **The GUI goes in `gethui()`** when your executor has it, and in `CoreGui` when it doesn't.
-- **If `getgenv().Library.Window.Open` is true**, skeletons, look lines and tracers hide. This is for UI libraries that set that value while their menu is open.
+- **If `getgenv().Library.Window.Open` is true**, skeletons, look lines, tracers and arrows hide. This is for UI libraries that set that value while their menu is open.
 
 ### Flags
 
@@ -92,8 +93,10 @@ These are the defaults. Every color flag takes a `Color3`.
 | `TracerThickness` / `TracerOutline` | `1` / `true` | |
 | `LookLength` / `LookThickness` | `3` / `1` | |
 | `LookOutline` | `true` | |
+| `ArrowRadius` / `ArrowSize` | `160` / `12` | Pixels from the middle of the screen, and how long each arrow is |
+| `ArrowOutline` | `true` | |
 
-Color flags: `NameColor`, `BoxColor`, `BoxOutlineColor`, `BoxGradientColor`, `FillColor`, `HeadColor`, `HeadFillColor`, `HeadOutlineColor`, `HealthTextColor`, `ArmorColor`, `DistanceColor`, `WeaponColor`, `FlagColor`, `SkeletonColor`, `SkeletonOutlineColor`, `HighlightFill`, `HighlightOutlineColor`, `TracerColor`, `TracerOutlineColor`, `LookColor`, `LookOutlineColor`.
+Color flags: `NameColor`, `BoxColor`, `BoxOutlineColor`, `BoxGradientColor`, `FillColor`, `HeadColor`, `HeadFillColor`, `HeadOutlineColor`, `HealthTextColor`, `ArmorColor`, `DistanceColor`, `WeaponColor`, `FlagColor`, `SkeletonColor`, `SkeletonOutlineColor`, `HighlightFill`, `HighlightOutlineColor`, `TracerColor`, `TracerOutlineColor`, `LookColor`, `LookOutlineColor`, `ArrowColor`, `ArrowOutlineColor`.
 
 ### Hooking it up to a UI
 

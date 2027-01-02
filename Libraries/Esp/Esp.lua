@@ -151,6 +151,12 @@ local ESP = {
         ['TracerThickness'] = 1,
         ['TracerOutline'] = true,
         ['TracerOutlineColor'] = Black,
+        ['Arrows'] = false,
+        ['ArrowColor'] = White,
+        ['ArrowOutline'] = true,
+        ['ArrowOutlineColor'] = Black,
+        ['ArrowRadius'] = 160,
+        ['ArrowSize'] = 12,
         ['Look'] = false,
         ['LookColor'] = White,
         ['LookOutline'] = true,
@@ -1581,8 +1587,82 @@ function LookComponent:Draw(Esp, On, Data)
     DrawPair(self['Pair'], X1, Y1, X2, Y2, Color, Thickness, Outline, OutlineColor)
 end
 
+local ArrowComponent = Class()
+ESP['Arrow'] = ArrowComponent
+
+function ArrowComponent:Hide()
+    if self['IsVisible'] then
+        self['IsVisible'] = false
+        self['Front']['Visible'] = false
+        self['Back']['Visible'] = false
+    end
+end
+
+function ArrowComponent:Kill()
+    if self['Front'] then
+        self['Front']:Remove()
+        self['Back']:Remove()
+        self['Front'], self['Back'], self['IsVisible'] = nil, nil, nil
+    end
+end
+
+local function PointArrow(Object, CenterX, CenterY, X, Y, Front, Back, Half)
+    local BaseX, BaseY = CenterX + X * Back, CenterY + Y * Back
+    Object:Set({
+        ['PointA'] = Vec2(CenterX + X * Front, CenterY + Y * Front),
+        ['PointB'] = Vec2(BaseX - Y * Half, BaseY + X * Half),
+        ['PointC'] = Vec2(BaseX + Y * Half, BaseY - X * Half),
+    })
+end
+
+function ArrowComponent:Draw(Esp, On, Object)
+    local Part, Humanoid = Object['Part'], Object['Hum']
+    if not On or not Object['Char'] or not Part or not Humanoid or Humanoid['Health'] <= 0 then
+        self:Hide()
+        return
+    end
+
+    local Values, Where = Esp['Values'], Part['Position']
+    local Offset, MaxDistance = Where - Esp['CameraPosition'], Values['MaxDistance'] or 0
+    local _, _, OnScreen = Esp:Project(Where)
+    if OnScreen or MaxDistance > 0 and Offset['Magnitude'] > MaxDistance then
+        self:Hide()
+        return
+    end
+
+    local Right = Esp['CameraCFrame']['RightVector']
+    local X = Offset['X'] * Right['X'] + Offset['Z'] * Right['Z']
+    local Y = Offset['Z'] * Right['X'] - Offset['X'] * Right['Z']
+    local Length = (X * X + Y * Y) ^ 0.5
+    if Length < 0.01 then
+        self:Hide()
+        return
+    end
+
+    if not self['Front'] then
+        self['Back'] = Esp['LineCanvas']:Triangle({ ['ZIndex'] = 11, ['Visible'] = false })
+        self['Front'] = Esp['LineCanvas']:Triangle({ ['ZIndex'] = 12, ['Visible'] = false })
+    end
+
+    local ViewSize, Size, Radius = Esp['ViewSize'], Values['ArrowSize'], Values['ArrowRadius']
+    local Outline = Values['ArrowOutline']
+    local CenterX, CenterY = ViewSize['X'] * 0.5, ViewSize['Y'] * 0.5
+    X, Y = X / Length, Y / Length
+
+    PointArrow(self['Front'], CenterX, CenterY, X, Y, Radius + Size, Radius, Size * 0.5)
+    if Outline then
+        PointArrow(self['Back'], CenterX, CenterY, X, Y, Radius + Size + 2.5, Radius - 1, Size * 0.5 + 1.75)
+    end
+
+    Update(self, 'Col', self['Front'], 'Color', Values['ArrowColor'])
+    Update(self, 'OutCol', self['Back'], 'Color', Values['ArrowOutlineColor'])
+    Update(self, 'IsVisible', self['Front'], 'Visible', true)
+    self['Back']['Visible'] = Outline
+end
+
 -- // Player object
-local Lazy = { 'Skeleton', 'Highlighter', 'Head', 'Trace', 'Look' }
+local Lazy = { 'Skeleton', 'Highlighter', 'Head', 'Trace', 'Look', 'Arrow' }
+local OffScreen = { ['Highlighter'] = true, ['Arrow'] = true }
 local Built = { 'Box', 'Fill', 'Text', 'Health', 'Armor', 'Flag' }
 
 local PlayerObject = {}
@@ -1724,14 +1804,14 @@ function PlayerObject:Weapon(Char)
     return self['ToolName']
 end
 
-function PlayerObject:Hide(KeepHighlight)
+function PlayerObject:Hide(KeepOffScreen)
     if self['Ready'] and self['IsVisible'] then
         self['IsVisible'] = false
         self['Root']['Visible'] = false
     end
 
     for _, Key in Lazy do
-        if Key ~= 'Highlighter' or not KeepHighlight then
+        if not KeepOffScreen or not OffScreen[Key] then
             self[Key]:Hide()
         end
     end
@@ -1770,6 +1850,7 @@ function PlayerObject:Render(Esp, Data, MenuOpen)
     self['Highlighter']:Draw(Esp, Values['Highlights'], Data['Char'], self['Hum'])
     self['Trace']:Draw(Esp, Values['Tracers'] and not MenuOpen, Data)
     self['Look']:Draw(Esp, Values['Look'] and not MenuOpen, Data)
+    self['Arrow']:Hide()
 end
 
 function PlayerObject:Kill()
@@ -2003,6 +2084,7 @@ function ESP:Step()
         else
             Object:Hide(true)
             Object['Highlighter']:Draw(self, HighlightsOn, Object['Char'], Object['Hum'])
+            Object['Arrow']:Draw(self, Values['Arrows'] and not MenuOpen, Object)
         end
 
         if Color then
